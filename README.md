@@ -303,7 +303,7 @@ result}`.
 # .venv-train
 .\.venv-train\Scripts\Activate.ps1
 
-# Quick smoke test: 200 optimizer steps (~20-40 min on a GTX 1650)
+# Quick smoke test: 200 optimizer steps (estimated, not measured)
 python train/finetune_qlora.py --config config/train.yaml --max_steps 200
 
 # Full run (2 epochs, resumable)
@@ -535,7 +535,7 @@ The file must contain `question`, `context` and `answer` fields.
 | 1 | Scaffold, env scripts, config, data pipeline, fake DB, tests | ✅ done |
 | 2 | Prompts, guardrails, inference, agent loop, tests | ✅ done |
 | 3 | Baseline evaluation (3 prompt modes) | ✅ done |
-| 4 | QLoRA training, merge, GGUF doc | ⏳ |
+| 4 | QLoRA training, merge, GGUF doc | ✅ done |
 | 5 | Full evaluation, perplexity, judge, error analysis, quant benchmark | ⏳ |
 | 6 | Streamlit app, Docker, deployment | ⏳ |
 | 7 | Slides outline with real numbers | ⏳ |
