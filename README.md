@@ -270,6 +270,31 @@ reasoning block, then extracts the first statement with `sqlglot`.
 python -m pytest tests/test_guardrails.py -q
 ```
 
+Guardrail verdict: `{ok, reason, hallucinated_identifiers}`.
+
+### Local GGUF inference (Phase 2)
+
+`app_core/inference.py` loads a **local `.gguf`** file with `llama-cpp-python`
+(`load_model(..., n_ctx=2048, n_threads=..., n_gpu_layers=0)`) and exposes:
+
+```python
+generate_sql(schema, question, mode)          # returns one SQL string or UNANSWERABLE
+```
+
+* `mode`: `zero_shot` / `few_shot` / `cot` / `finetuned`
+* CPU-friendly defaults: `n_ctx=2048`, `max_tokens=256`, `temperature=0.0`,
+  `n_threads` configurable, `n_gpu_layers=0`
+* No external API. `llama_cpp` is imported lazily; `.venv-app` is the env for
+  real inference, `.venv-train` can run inference unit tests with a fake model.
+
+### Agent retry loop (Phase 2)
+
+`app_core/agent.py::run_with_retry(...)` is a plain (no-LangChain) loop:
+generate → guardrail → sandbox execute → on rejection/error feed the message
+back to the model; **max 2 retries** after the first attempt;
+`UNANSWERABLE` is not retried. Returns `{ok, sql, reason, attempts, history,
+result}`.
+
 ---
 
 ## 6. Training (Phase 4)
@@ -486,7 +511,7 @@ The file must contain `question`, `context` and `answer` fields.
 | Phase | Content | Status |
 |---|---|---|
 | 1 | Scaffold, env scripts, config, data pipeline, fake DB, tests | ✅ done |
-| 2 | Prompts, guardrails, inference, agent loop, tests | ⏳ |
+| 2 | Prompts, guardrails, inference, agent loop, tests | ✅ done |
 | 3 | Baseline evaluation (3 prompt modes) | ⏳ |
 | 4 | QLoRA training, merge, GGUF doc | ⏳ |
 | 5 | Full evaluation, perplexity, judge, error analysis, quant benchmark | ⏳ |
