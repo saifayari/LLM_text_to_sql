@@ -332,8 +332,30 @@ Then follow `train/quantize_gguf.md` for the exact `convert_hf_to_gguf.py` and
 
 ## 7. Evaluation (Phases 3 and 5)
 
+**Phase 3 baseline** — local pretrained base model, no fine-tuning, no external
+API, same fixed 300 test set. `.venv-train`, then run once after
+`python data/prepare_data.py --config config/train.yaml`:
+
 ```powershell
-# .venv-train
+cd text2sql
+.\.venv-train\Scripts\Activate.ps1          # .venv-train
+python eval/evaluate.py `
+  --config config/train.yaml `
+  --configs base_zero_shot base_few_shot base_cot `
+  --model Qwen/Qwen2.5-Coder-1.5B-Instruct `
+  --max-examples 300 `
+  --max-new-tokens 256 `
+  --seed 42
+```
+
+On a 4 GB GTX 1650, `--device auto` picks CUDA fp16; if it OOMs use
+`--device cpu`. No bf16. Results: `results/summary.csv`, `results/<config>.json`,
+`results/<config>_predictions.jsonl`, `results/eval_summary.md`. Aliases `A B C`.
+Aliases `D/E/F` and `--model-kind gguf` are supported for Phase 5.
+
+**Phase 5** — `.venv-train`:
+
+```powershell
 python eval/evaluate.py --config config/train.yaml
 python eval/perplexity.py --config config/train.yaml
 python eval/llm_judge.py --config config/train.yaml
@@ -512,7 +534,7 @@ The file must contain `question`, `context` and `answer` fields.
 |---|---|---|
 | 1 | Scaffold, env scripts, config, data pipeline, fake DB, tests | ✅ done |
 | 2 | Prompts, guardrails, inference, agent loop, tests | ✅ done |
-| 3 | Baseline evaluation (3 prompt modes) | ⏳ |
+| 3 | Baseline evaluation (3 prompt modes) | ✅ done |
 | 4 | QLoRA training, merge, GGUF doc | ⏳ |
 | 5 | Full evaluation, perplexity, judge, error analysis, quant benchmark | ⏳ |
 | 6 | Streamlit app, Docker, deployment | ⏳ |

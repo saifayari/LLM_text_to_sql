@@ -483,6 +483,7 @@ def _build_sandbox(
     schema_sql: str,
     rows_per_table: int,
     seed: int,
+    hint_sql: str | None = None,
 ) -> sqlite3.Connection:
     """Build a fresh in-memory synthetic SQLite database."""
     try:
@@ -491,7 +492,12 @@ def _build_sandbox(
         raise SchemaError(f"could not import data.fake_db: {exc}") from exc
 
     try:
-        connection = build_database(schema_sql, rows_per_table=rows_per_table, seed=seed)
+        connection = build_database(
+            schema_sql,
+            rows_per_table=rows_per_table,
+            seed=seed,
+            hint_sql=hint_sql,
+        )
     except Exception as exc:
         raise SchemaError(f"could not build sandbox database: {exc}") from exc
     return connection
@@ -514,6 +520,7 @@ def execute_readonly(
     row_cap: int = _DEFAULT_ROW_CAP,
     rows_per_table: int = 6,
     seed: int = 42,
+    hint_sql: str | None = None,
 ) -> ExecutionResult:
     """Validate and execute SQL on a read-only in-memory sandbox.
 
@@ -531,7 +538,9 @@ def execute_readonly(
     if timeout_seconds < 0:
         raise ValueError("timeout_seconds must be >= 0")
 
-    connection = _build_sandbox(schema_sql, rows_per_table=rows_per_table, seed=seed)
+    connection = _build_sandbox(
+        schema_sql, rows_per_table=rows_per_table, seed=seed, hint_sql=hint_sql
+    )
     try:
         connection.execute("PRAGMA query_only = ON")
         # `PRAGMA query_only` is set after synthetic rows are inserted.
