@@ -1,0 +1,130 @@
+# ===========================================================================
+# Text2SQL Assistant -- single source of truth for data prep, QLoRA training,
+# merging and evaluation.  Paths are relative to the repository root.
+#
+# Hardware target: Windows, i5 11th gen, GTX 1650 4 GB (no bf16), 24 GB RAM.
+# The same file runs unchanged on a Kaggle/Colab T4.
+# ===========================================================================
+
+seed: 42
+
+# ---------------------------------------------------------------------------
+# Data
+# ---------------------------------------------------------------------------
+data:
+  dataset_name: b-mc2/sql-create-context
+  # 4,000 examples are taken from the shuffled dataset.  5% of that pool is
+  # used for validation -> ~3,800 train / 200 validation.
+  train_pool_size: 4000
+  val_ratio: 0.05
+  # Fixed held-out test set.  It is written once to data/processed/test.jsonl
+  # and re-used on every later run (never seen during training).
+  test_size: 300
+  output_dir: data/processed
+  # Optional offline JSON/JSONL with question/context/answer fields.  When set,
+  # the Hugging Face dataset is not downloaded.
+  local_file: null
+
+# ---------------------------------------------------------------------------
+# Models
+# ---------------------------------------------------------------------------
+model:
+  # Main model: 1.5B parameters, decoder-only, code-pretrained, Apache-2.0.
+  base_model: Qwen/Qwen2.5-Coder-1.5B-Instruct
+  # Cheap model for pipeline smoke tests / fallback deployment.
+  smoke_model: Qwen/Qwen2.5-Coder-0.5B-Instruct
+  trust_remote_code: false
+  # GTX 1650 (Turing, compute capability 7.5) supports fp16 but NOT bf16.
+  torch_dtype: float16
+  attn_implementation: eager
+  use_cache: false
+
+# ---------------------------------------------------------------------------
+# QLoRA 4-bit quantization (bitsandbytes)
+# ---------------------------------------------------------------------------
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_compute_dtype: float16
+  bnb_4bit_use_double_quant: true
+
+# ---------------------------------------------------------------------------
+# LoRA adapter
+# ---------------------------------------------------------------------------
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  bias: none
+  task_type: CAUSAL_LM
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+# ---------------------------------------------------------------------------
+# Training
+# ---------------------------------------------------------------------------
+training:
+  output_dir: out/qwen2.5-coder-1.5b-sql-lora
+  num_train_epochs: 2
+  # -1 means "use num_train_epochs".  Override from the CLI with
+  # --max_steps 200 for a smoke test.
+  max_steps: -1
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 16
+  gradient_checkpointing: true
+  learning_rate: 0.0002
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  optim: paged_adamw_8bit
+  fp16: true
+  bf16: false
+  logging_steps: 10
+  save_steps: 100
+  save_total_limit: 2
+  eval_steps: 100
+  eval_strategy: steps
+  save_strategy: steps
+  load_best_model_at_end: false
+  report_to: none
+  max_length: 384
+  packing: false
+  dataloader_num_workers: 0
+  group_by_length: true
+  # null = start from scratch; "auto" or a path = resume.
+  resume_from_checkpoint: null
+
+# ---------------------------------------------------------------------------
+# Merging
+# ---------------------------------------------------------------------------
+merge:
+  merged_dir: out/qwen2.5-coder-1.5b-sql-merged
+  # Merge on CPU in float16 to keep the 4 GB GPU free.
+  dtype: float16
+
+# ---------------------------------------------------------------------------
+# Generation / evaluation
+# ---------------------------------------------------------------------------
+generation:
+  max_new_tokens: 256
+  temperature: 0.0
+  do_sample: false
+  repetition_penalty: 1.05
+
+eval:
+  test_file: data/processed/test.jsonl
+  results_dir: results
+  max_examples: 300
+  judge_samples: 50
+  sandbox_timeout_seconds: 2.0
+  row_cap: 100
+  # Set to a local GGUF path after train/merge/quantize.
+  gguf_model: null
+  gguf_judge_model: null

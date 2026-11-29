@@ -1,0 +1,24 @@
+# ---------------------------------------------------------------------------
+# .venv-app  --  deployment / Streamlit dependencies ONLY.
+#
+# This file mirrors what the Hugging Face Space installs.  It contains no
+# training libraries and no PyTorch: the deployed app runs the Q4_K_M GGUF on
+# CPU through llama-cpp-python.
+#
+# Install (Windows):
+#   .\.venv-app\Scripts\Activate.ps1
+#   python -m pip install -r requirements.txt
+#
+# Install (Linux/macOS):
+#   source .venv-app/bin/activate
+#   python -m pip install -r requirements.txt
+# ---------------------------------------------------------------------------
+streamlit==1.41.1
+llama-cpp-python==0.3.2
+huggingface_hub==0.26.2
+sqlglot==25.34.1
+pandas==2.2.3
+matplotlib==3.9.2
+numpy==1.26.4
+# pyarrow 18+ requires NumPy 2.x; pin the last NumPy-1.x-compatible wheel.
+pyarrow==17.0.0

@@ -1,0 +1,83 @@
+# ---------------------------------------------------------------------------
+# Virtual environments (both are created at the repo root by setup_env.*)
+# ---------------------------------------------------------------------------
+.venv-*/
+.venv/
+venv/
+env/
+
+# ---------------------------------------------------------------------------
+# Python caches / build artefacts
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------------------
+# Training outputs, checkpoints, merged weights and GGUF files
+# ---------------------------------------------------------------------------
+out/
+outputs/
+checkpoints/
+wandb/
+runs/
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# ---------------------------------------------------------------------------
+# Generated data (re-create with: python data/prepare_data.py)
+# ---------------------------------------------------------------------------
+data/processed/
+data/cache/
+data/raw/
+*.jsonl
+
+# ---------------------------------------------------------------------------
+# Evaluation caches / large artefacts (summary.csv, *.json, *.png are kept)
+# ---------------------------------------------------------------------------
+results/cache/
+results/tmp/
+results/*.tmp
+results/*.log
+results/predictions/
+results/judge_samples.jsonl
+
+# ---------------------------------------------------------------------------
+# Hugging Face / model download caches
+# ---------------------------------------------------------------------------
+.cache/
+.huggingface/
+hf_cache/
+models/
+
+# ---------------------------------------------------------------------------
+# Secrets and editor / OS noise
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Keep the empty results/report folders in git
+!results/.gitkeep
+!report/.gitkeep
