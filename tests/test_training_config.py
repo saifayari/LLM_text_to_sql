@@ -67,3 +67,14 @@ def test_adapter_config_and_base_model(tmp_path: Path) -> None:
 def test_resolve_merged_dir_relative(tmp_path: Path) -> None:
     # absolute path passthrough
     assert _resolve_merged_dir(str(tmp_path / "m"), {}) == tmp_path / "m"
+
+
+def test_training_config_uses_sdpa_attention() -> None:
+    """eager attention returns all-NaN fp16 logits on the GTX 1650 stack."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    config = yaml.safe_load((root / "config" / "train.yaml").read_text(encoding="utf-8"))
+    assert config["model"]["attn_implementation"] == "sdpa"
+    assert config["training"]["fp16"] is False
+    assert config["training"]["bf16"] is False

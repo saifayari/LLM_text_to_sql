@@ -6,8 +6,8 @@ script is unchanged on Kaggle/Colab T4.  No external API.  Uses Hugging Face
 
 * 4-bit nf4 QLoRA, fp16 compute, no bf16;
 * batch size 1, gradient accumulation 16, gradient checkpointing;
-* max_length 384, paged_adamw_8bit, Trainer amp off (accelerate's fp16
-  autocast wrapper NaNs this 4-bit forward; see training.fp16 in the config);
+* max_length 384, paged_adamw_8bit, Trainer amp off (not needed; the 4-bit
+  layers already compute in fp16 -- see training.fp16 in the config);
 * ``save_steps`` + ``save_total_limit=2``;
 * resumable from checkpoints (``--resume`` / ``--resume_from_checkpoint``);
 * ``--max_steps`` for a 200-step smoke test;
@@ -405,7 +405,7 @@ def train(args: argparse.Namespace) -> int:
         torch_dtype=torch.float16,
         trust_remote_code=bool(_cfg(config, "model.trust_remote_code", False)),
         device_map="auto",
-        attn_implementation=str(_cfg(config, "model.attn_implementation", "eager")),
+        attn_implementation=str(_cfg(config, "model.attn_implementation", "sdpa")),
     )
     model.config.use_cache = False
     model = prepare_model_for_kbit_training(
@@ -448,10 +448,11 @@ def train(args: argparse.Namespace) -> int:
     if not math.isfinite(preflight):
         raise RuntimeError(
             "Preflight loss is not finite: the forward pass produced NaN/inf. "
-            "On Windows + torch 2.5.1 + bitsandbytes 0.44.1 this happens when "
-            "Trainer fp16 amp wraps the 4-bit model forward in autocast. "
-            "Keep training.fp16: false in config/train.yaml (the 4-bit layers "
-            "still compute in fp16) and do not merge this run."
+            "On Windows + torch 2.5.1 + GTX 1650 this happens with "
+            "model.attn_implementation: eager in fp16.  Keep it set to sdpa "
+            "in config/train.yaml (and keep training.fp16: false unless you "
+            "have re-verified sdpa + autocast on your machine).  Do not merge "
+            "such a run."
         )
     if preflight == 0.0:
         print("[train][warn] preflight loss is exactly 0.0; check labels before training")

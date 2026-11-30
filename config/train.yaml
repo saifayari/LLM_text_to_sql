@@ -36,7 +36,12 @@ model:
   trust_remote_code: false
   # GTX 1650 (Turing, compute capability 7.5) supports fp16 but NOT bf16.
   torch_dtype: float16
-  attn_implementation: eager
+  # MUST be sdpa, not eager.  With eager attention this stack (torch 2.5.1+cu121,
+  # GTX 1650) returns all-NaN logits as soon as the forward runs in fp16:
+  # Trainer amp (autocast) NaNs immediately, and a plain fp16 model NaN-generates
+  # (argmax of NaN logits = token 0, so the output is "!!!!").  sdpa is finite
+  # both with and without autocast and is also faster.
+  attn_implementation: sdpa
   use_cache: false
 
 # ---------------------------------------------------------------------------
@@ -90,11 +95,10 @@ training:
   # needed.  The 4-bit layers still compute in fp16 via
   # quantization.bnb_4bit_compute_dtype.
   optim: paged_adamw_8bit
-  # Trainer fp16 amp MUST stay false on this stack.  accelerate wraps the model
-  # forward in torch.autocast(fp16), which re-casts the fp32 non-quantized
-  # weights (embeddings, lm_head, RMSNorm) back to fp16 and produces all-NaN
-  # logits on torch 2.5.1+cu121 / bitsandbytes 0.44.1 / GTX 1650.  The GradScaler
-  # then skips every optimizer step: trainer_state shows loss 0.0, grad_norm nan.
+  # Trainer fp16 amp is off: the 4-bit matmuls already compute in fp16, so it
+  # buys little.  It is safe with model.attn_implementation: sdpa (verified
+  # forward + backward), but it NaNs with eager attention, and the GradScaler
+  # then silently skips every step (trainer_state: loss 0.0, grad_norm nan).
   fp16: false
   bf16: false
   logging_steps: 10
