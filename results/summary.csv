@@ -1,0 +1,3 @@
+config,model,mode,agent,model_kind,n,gold_executable,execution_accuracy,execution_accuracy_on_gold_executable,exact_match,valid_sql_rate,hallucinated_identifier_rate,unanswerable_rate,mean_latency_ms,median_latency_ms,retries_mean,error_rate
+base_zero_shot,Qwen/Qwen2.5-Coder-1.5B-Instruct,zero_shot,False,hf,300,298,0.45,0.45302013422818793,0.06,0.9733333333333334,0.02,0.0,4224.239671666728,3820.9577000015997,0.0,0.006666666666666667
+fine_tuned_zero_shot,out\qwen2.5-coder-1.5b-sql-merged,finetuned,False,auto,300,298,0.8533333333333334,0.8590604026845637,0.76,0.9833333333333333,0.01,0.0,3947.939781666452,3864.6614999997837,0.0,0.01
