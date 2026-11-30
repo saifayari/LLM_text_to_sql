@@ -353,21 +353,70 @@ On a 4 GB GTX 1650, `--device auto` picks CUDA fp16; if it OOMs use
 `results/<config>_predictions.jsonl`, `results/eval_summary.md`. Aliases `A B C`.
 Aliases `D/E/F` and `--model-kind gguf` are supported for Phase 5.
 
-**Phase 5** — `.venv-train`:
+**Phase 5** — `.venv-train` for data prep / HF evaluation / perplexity / HF judge /
+error analysis. `.venv-app` for local GGUF serving / quantization benchmark.
+No external API. Nothing is written to `results/` unless a model was actually
+run; missing values are **TODO**, never invented.
 
 ```powershell
-python eval/evaluate.py --config config/train.yaml
-python eval/perplexity.py --config config/train.yaml
-python eval/llm_judge.py --config config/train.yaml
-python eval/error_analysis.py --config config/train.yaml
-python eval/benchmark_quant.py --config config/train.yaml
+# .venv-train
+.\.venv-train\Scripts\Activate.ps1
+
+# A-F on the same 300 test examples; writes results/summary.csv + charts/*.png + eval_summary.md
+python eval/evaluate.py `
+  --config config/train.yaml `
+  --configs A B C D E F `
+  --max-examples 300 `
+  --max-new-tokens 256 `
+  --seed 42 `
+  --fine-tuned-model out/qwen2.5-coder-1.5b-sql-merged
+
+# perplexity: base vs fine-tuned on the same test set
+python eval/perplexity.py `
+  --config config/train.yaml `
+  --base-model Qwen/Qwen2.5-Coder-1.5B-Instruct `
+  --fine-tuned-model out/qwen2.5-coder-1.5b-sql-merged `
+  --max-examples 300 `
+  --max-length 384
+
+# local LLM-as-a-judge, 1-5, 50 samples. `--model-kind gguf` + `.venv-app` for GGUF.
+python eval/llm_judge.py `
+  --predictions results/fine_tuned_zero_shot_predictions.jsonl `
+  --judge-samples 50 `
+  --model-kind hf `
+  --model Qwen/Qwen2.5-Coder-1.5B-Instruct
+
+# taxonomy, hallucination rate, 10 examples, 20 ambiguous questions, French test
+python eval/error_analysis.py `
+  --predictions results/fine_tuned_zero_shot_predictions.jsonl
 ```
 
-Configurations: base 1.5B zero-shot / few-shot / CoT, fine-tuned zero-shot,
-fine-tuned + agent retry, and (optional) fine-tuned 0.5B. Metrics: execution
-accuracy, exact match, valid-SQL rate, hallucinated-identifier rate,
-perplexity, local LLM-judge score. Outputs go to `results/` (`summary.csv`,
-JSON files, PNG charts, markdown table).
+```powershell
+# .venv-app  (llama-cpp-python; local GGUF; CPU)
+.\.venv-app\Scripts\Activate.ps1
+python eval/benchmark_quant.py `
+  --fp16-model out/gguf/qwen2.5-coder-1.5b-sql-f16.gguf `
+  --q4-model out/gguf/qwen2.5-coder-1.5b-sql-q4_k_m.gguf `
+  --max-examples 50 `
+  --n-ctx 2048 `
+  --max-tokens 256 `
+  --n-threads 4
+```
+
+**Configurations:** `A`/`base_zero_shot`, `B`/`base_few_shot`, `C`/`base_cot`,
+`D`/`fine_tuned_zero_shot`, `E`/`fine_tuned_agent`, `F`/`fine_tuned_0_5b`.
+**Metrics:** execution accuracy, exact match (sqlglot), valid-SQL rate,
+hallucinated-identifier rate, perplexity, LLM-judge, latency, retries.
+**Outputs:** `results/summary.csv`, `results/<config>.json`,
+`results/<config>_predictions.jsonl`, `results/eval_summary.md`,
+`results/charts/*.png`, `results/perplexity.*`, `results/llm_judge.*`,
+`results/error_analysis_*`, `results/ambiguity_test_*`, `results/french_test_*`,
+`results/limits_bias_*`, `results/quantization_benchmark.*`.
+**Charts** are matplotlib. **Error taxonomy:** wrong_column, wrong_table,
+wrong_aggregation, wrong_join_or_condition, syntax_error,
+hallucinated_identifier, unanswerable_misuse, other. **20 ambiguity**
+questions + **French** test + **dataset-bias** discussion; honest TODO if no
+local model.
 
 > Results are filled in only after the corresponding command has actually run.
 > Until then the README and slides say **TODO**; no metric is invented.
@@ -536,6 +585,6 @@ The file must contain `question`, `context` and `answer` fields.
 | 2 | Prompts, guardrails, inference, agent loop, tests | ✅ done |
 | 3 | Baseline evaluation (3 prompt modes) | ✅ done |
 | 4 | QLoRA training, merge, GGUF doc | ✅ done |
-| 5 | Full evaluation, perplexity, judge, error analysis, quant benchmark | ⏳ |
+| 5 | Full evaluation, perplexity, judge, error analysis, quant benchmark | ✅ done |
 | 6 | Streamlit app, Docker, deployment | ⏳ |
 | 7 | Slides outline with real numbers | ⏳ |

@@ -152,6 +152,7 @@ ALIASES = {
 }
 
 BASELINE_CONFIGS = ["base_zero_shot", "base_few_shot", "base_cot"]
+ALL_CONFIGS = list(CONFIGS)
 
 
 class HFChatModel:
@@ -759,6 +760,57 @@ def _resolve_config(name: str) -> EvalConfig:
     return CONFIGS[key]
 
 
+def _write_charts(summaries: Sequence[dict[str, Any]], results_dir: Path) -> Path:
+    """Write matplotlib bar charts for key metrics; no invented values."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    charts_dir = results_dir / "charts"
+    charts_dir.mkdir(parents=True, exist_ok=True)
+
+    metrics = [
+        ("execution_accuracy", "Execution accuracy"),
+        ("exact_match", "Exact match"),
+        ("valid_sql_rate", "Valid SQL rate"),
+        ("hallucinated_identifier_rate", "Hallucinated identifier rate"),
+    ]
+    labels = [str(row["config"]) for row in summaries]
+
+    for key, title in metrics:
+        values = [row.get(key) if row.get(key) is not None else float("nan") for row in summaries]
+        fig, ax = plt.subplots(figsize=(max(6, 1.2 * len(labels)), 4))
+        ax.bar(labels, values, color="steelblue")
+        ax.set_title(title)
+        ax.set_ylim(0, 1.05)
+        ax.set_ylabel("rate")
+        ax.tick_params(axis="x", rotation=30)
+        for label in ax.get_xticklabels():
+            label.set_ha("right")
+        fig.tight_layout()
+        fig.savefig(charts_dir / f"{key}.png", dpi=150)
+        plt.close(fig)
+
+    # combined
+    fig, ax = plt.subplots(figsize=(max(7, 1.3 * len(labels)), 4))
+    width = 0.18
+    x = list(range(len(labels)))
+    for idx, (key, title) in enumerate(metrics):
+        vals = [row.get(key) if row.get(key) is not None else 0 for row in summaries]
+        ax.bar([i + idx * width for i in x], vals, width=width, label=title)
+    ax.set_xticks([i + width * (len(metrics) - 1) / 2 for i in x])
+    ax.set_xticklabels(labels, rotation=30, ha="right")
+    ax.set_ylim(0, 1.05)
+    ax.legend(fontsize=8)
+    ax.set_title("Text2SQL evaluation")
+    fig.tight_layout()
+    fig.savefig(charts_dir / "summary.png", dpi=150)
+    plt.close(fig)
+
+    return charts_dir
+
+
 def _write_summary(results_dir: Path, summaries: Sequence[dict[str, Any]]) -> Path:
     results_dir.mkdir(parents=True, exist_ok=True)
     path = results_dir / "summary.csv"
@@ -777,8 +829,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--configs",
         nargs="+",
-        default=BASELINE_CONFIGS,
-        help="Configs. Phase 3 default: base_zero_shot base_few_shot base_cot. Aliases A-F.",
+        default=ALL_CONFIGS,
+        help="Configs. Phase 3 baseline passes base_zero_shot base_few_shot base_cot. Aliases A-F.",
     )
     parser.add_argument("--model-kind", choices=["auto", "hf", "gguf"], default="auto")
     parser.add_argument("--model", default=None, help="Local HF model id/path or GGUF path")
@@ -867,9 +919,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary_path = _write_summary(results_dir, summaries)
     markdown_path = results_dir / "eval_summary.md"
     markdown_path.write_text(_markdown_table(summaries) + "\n", encoding="utf-8")
+    charts_dir = _write_charts(summaries, results_dir)
 
     print(f"[eval] wrote {summary_path}")
     print(f"[eval] wrote {markdown_path}")
+    print(f"[eval] wrote charts to {charts_dir}")
     return 0
 
 
