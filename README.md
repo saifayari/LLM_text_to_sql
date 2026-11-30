@@ -337,6 +337,9 @@ python train/merge_lora.py --config config/train.yaml
 
 Then follow `train/quantize_gguf.md` for the exact `convert_hf_to_gguf.py` and
 `llama-quantize` commands (Q4_K_M). The GGUF is **not** committed to git.
+The conversion actually performed (llama.cpp b3825 prebuilt binaries, exact
+commands, SHA-256 hashes) is recorded in `train/gguf_conversion_log.md`; the
+300-example FP16-vs-Q4_K_M comparison is in `results/gguf_comparison.md`.
 
 ---
 

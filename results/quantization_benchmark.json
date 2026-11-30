@@ -1,0 +1,50 @@
+{
+  "rows": [
+    {
+      "quantization": "FP16",
+      "model_path": "out\\gguf\\qwen2.5-coder-1.5b-sql-f16.gguf",
+      "size_bytes": 3093668896,
+      "size_mb": 2950.352569580078,
+      "n_ctx": 2048,
+      "n_threads": 12,
+      "max_tokens": 256,
+      "n_gpu_layers": 0,
+      "mean_latency_ms": 4747.245343999675,
+      "median_latency_ms": 4575.197250000201,
+      "total_latency_ms": 237362.26719998376,
+      "generated_tokens": 1156,
+      "elapsed_seconds": 237.36226719998376,
+      "tokens_per_second": 4.87019278016097,
+      "token_count_approximate": false,
+      "n": 50,
+      "execution_accuracy": 0.8,
+      "exact_match": 0.8,
+      "valid_sql_rate": 0.96,
+      "hallucinated_identifier_rate": 0.04
+    },
+    {
+      "quantization": "Q4_K_M",
+      "model_path": "out\\gguf\\qwen2.5-coder-1.5b-sql-q4_k_m.gguf",
+      "size_bytes": 986048032,
+      "size_mb": 940.3686828613281,
+      "n_ctx": 2048,
+      "n_threads": 12,
+      "max_tokens": 256,
+      "n_gpu_layers": 0,
+      "mean_latency_ms": 1867.69667200002,
+      "median_latency_ms": 1552.8530499977933,
+      "total_latency_ms": 93384.833600001,
+      "generated_tokens": 1151,
+      "elapsed_seconds": 93.384833600001,
+      "tokens_per_second": 12.325341874357504,
+      "token_count_approximate": false,
+      "n": 50,
+      "execution_accuracy": 0.8,
+      "exact_match": 0.82,
+      "valid_sql_rate": 0.96,
+      "hallucinated_identifier_rate": 0.04
+    }
+  ],
+  "size_ratio_q4_vs_fp16": 0.3187309518723622,
+  "note": "No number is reported unless both GGUFs were actually run."
+}
