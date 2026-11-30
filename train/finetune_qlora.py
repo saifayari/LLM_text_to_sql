@@ -6,7 +6,8 @@ script is unchanged on Kaggle/Colab T4.  No external API.  Uses Hugging Face
 
 * 4-bit nf4 QLoRA, fp16 compute, no bf16;
 * batch size 1, gradient accumulation 16, gradient checkpointing;
-* max_length 384, paged_adamw_8bit, fp16;
+* max_length 384, paged_adamw_8bit, Trainer amp off (accelerate's fp16
+  autocast wrapper NaNs this 4-bit forward; see training.fp16 in the config);
 * ``save_steps`` + ``save_total_limit=2``;
 * resumable from checkpoints (``--resume`` / ``--resume_from_checkpoint``);
 * ``--max_steps`` for a 200-step smoke test;
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
+import math
 import os
 import random
 import sys
@@ -204,8 +206,8 @@ def _training_arguments(config: dict[str, Any], output_dir: Path, args: argparse
         "warmup_ratio": float(train.get("warmup_ratio", 0.03)),
         "weight_decay": float(train.get("weight_decay", 0.0)),
         "optim": str(train.get("optim", "paged_adamw_8bit")),
-        "fp16": True,
-        "bf16": False,
+        "fp16": bool(train.get("fp16", False)),
+        "bf16": bool(train.get("bf16", False)),
         "logging_steps": int(train.get("logging_steps", 10)),
         "save_steps": save_steps,
         "save_total_limit": int(value("save_total_limit", "save_total_limit", 2)),
@@ -229,6 +231,11 @@ def _training_arguments(config: dict[str, Any], output_dir: Path, args: argparse
             "No bf16; use fp16. Fallbacks: run the same script on Kaggle/Colab T4, "
             "or do a pipeline smoke test with Qwen/Qwen2.5-Coder-0.5B-Instruct. "
             "CPU-only torch can run data prep and pytest, not QLoRA."
+        )
+    if bool(train.get("bf16", False)):
+        raise ValueError(
+            "bf16 is not supported on the GTX 1650 (compute capability 7.5). "
+            "Keep bf16: false and let the 4-bit layers compute in fp16."
         )
 
     supported = set(inspect.signature(args_class).parameters)
@@ -312,6 +319,29 @@ def _set_seed(seed: int) -> None:
             torch.cuda.manual_seed_all(seed)
     except ImportError:
         pass
+
+
+def _preflight_loss(trainer: Any) -> float:
+    """Return the loss of one real training batch, before training starts.
+
+    A non-finite forward is invisible in the logs: ``logging_nan_inf_filter``
+    turns ``loss=nan`` into ``loss=0.0`` and the fp16 ``GradScaler`` silently
+    skips every optimizer step, so the adapter never leaves its initial values.
+    Checking one batch up front fails fast instead of after hours of GPU time.
+    """
+    import torch
+
+    batch = next(iter(trainer.get_train_dataloader()))
+    model = trainer.model
+    was_training = model.training
+    model.eval()
+    try:
+        inputs = trainer._prepare_inputs(batch)
+        with torch.no_grad(), trainer.compute_loss_context_manager():
+            loss = trainer.compute_loss(model, inputs)
+        return float(loss.detach())
+    finally:
+        model.train(was_training)
 
 
 def train(args: argparse.Namespace) -> int:
@@ -412,6 +442,19 @@ def train(args: argparse.Namespace) -> int:
         training_args=training_args,
         max_length=max_length,
     ))
+
+    preflight = _preflight_loss(trainer)
+    print(f"[train] preflight loss={preflight:.6f}")
+    if not math.isfinite(preflight):
+        raise RuntimeError(
+            "Preflight loss is not finite: the forward pass produced NaN/inf. "
+            "On Windows + torch 2.5.1 + bitsandbytes 0.44.1 this happens when "
+            "Trainer fp16 amp wraps the 4-bit model forward in autocast. "
+            "Keep training.fp16: false in config/train.yaml (the 4-bit layers "
+            "still compute in fp16) and do not merge this run."
+        )
+    if preflight == 0.0:
+        print("[train][warn] preflight loss is exactly 0.0; check labels before training")
 
     resume_from = _resolve_resume(
         resume_flag=args.resume,

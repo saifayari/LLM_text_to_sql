@@ -81,10 +81,21 @@ training:
   gradient_checkpointing: true
   learning_rate: 0.0002
   lr_scheduler_type: cosine
-  warmup_ratio: 0.03
+  # No warmup: `get_warmup_steps` uses ceil(), so even 1-2 step smoke runs get a
+  # warmup step whose lambda(0) is 0.  That sets the optimizer lr to 0 at
+  # scheduler construction and the first step learns nothing.
+  warmup_ratio: 0.0
   weight_decay: 0.0
+  # bitsandbytes keeps fp32 optimizer states, so no Trainer-level fp16 amp is
+  # needed.  The 4-bit layers still compute in fp16 via
+  # quantization.bnb_4bit_compute_dtype.
   optim: paged_adamw_8bit
-  fp16: true
+  # Trainer fp16 amp MUST stay false on this stack.  accelerate wraps the model
+  # forward in torch.autocast(fp16), which re-casts the fp32 non-quantized
+  # weights (embeddings, lm_head, RMSNorm) back to fp16 and produces all-NaN
+  # logits on torch 2.5.1+cu121 / bitsandbytes 0.44.1 / GTX 1650.  The GradScaler
+  # then skips every optimizer step: trainer_state shows loss 0.0, grad_norm nan.
+  fp16: false
   bf16: false
   logging_steps: 10
   save_steps: 100

@@ -76,7 +76,14 @@ text2sql/
 * Python **3.10 or 3.11 only**. Python 3.12+ causes wheel problems with
   `bitsandbytes` and `llama-cpp-python`.
 * The GTX 1650 is Turing (compute capability 7.5): **fp16 works, bf16 does
-  not**. All configs use `fp16: true`, `bf16: false`.
+  not**. The 4-bit layers compute in fp16
+  (`quantization.bnb_4bit_compute_dtype: float16`) while Trainer-level fp16
+  amp stays **off** (`fp16: false`, `bf16: false`). Enabling Trainer fp16 amp
+  makes accelerate wrap the forward in `torch.autocast(fp16)`, which re-casts
+  the fp32 non-quantized weights and returns all-NaN logits on this stack; the
+  GradScaler then skips every step and `trainer_state` logs `loss 0.0`,
+  `grad_norm nan` with unchanged adapters. `finetune_qlora.py` now checks one
+  batch (`preflight loss=...`) before training and aborts if it is not finite.
 * QLoRA is configured for 4 GB VRAM: 4-bit nf4, batch size 1, gradient
   accumulation 16, gradient checkpointing, `max_length: 384`,
   `paged_adamw_8bit`.
@@ -584,6 +591,10 @@ Do not use Python 3.12+; use 3.11.
   `gradient_accumulation_steps: 16`, `max_length: 384`.
 * If `paged_adamw_8bit` is unstable, change `training.optim` to
   `adamw_torch` in `config/train.yaml` (slower, more VRAM).
+* `loss 0.0` + `grad_norm nan` + adapters identical between checkpoints means
+  the forward produced NaN and every optimizer step was skipped. Keep
+  `training.fp16: false` (see §1) and read the `preflight loss` line printed
+  before training. Do **not** merge such an adapter.
 
 ### Out-of-memory during training
 
