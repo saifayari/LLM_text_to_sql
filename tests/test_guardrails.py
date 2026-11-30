@@ -144,6 +144,24 @@ def test_hallucinated_column_detected() -> None:
     assert "secret" in result.hallucinated_identifiers
 
 
+def test_double_quoted_string_literal_allowed() -> None:
+    # The dataset (and the fine-tuned model) writes values as "Sport Colombia".
+    result = ok('SELECT name FROM users WHERE name = "Alice";')
+    assert result.ok is True
+    assert result.hallucinated_identifiers == []
+
+
+def test_double_quoted_known_column_stays_identifier() -> None:
+    assert ok('SELECT "name" FROM users;').ok is True
+    # A qualified unknown name cannot be a string literal, so it is still bad.
+    assert ok('SELECT users."secret" FROM users;').ok is False
+
+
+def test_execute_readonly_accepts_double_quoted_literal() -> None:
+    result = execute_readonly('SELECT name FROM users WHERE name = "Alice";', SCHEMA)
+    assert result.columns == ["name"]
+
+
 def test_hallucinated_qualified_column_detected() -> None:
     result = ok("SELECT users.secret FROM users;")
     assert result.ok is False

@@ -362,17 +362,63 @@ def _collect_unknown_identifiers(
     return sorted(unknown)
 
 
+def _known_identifier_names(
+    schema_map: dict[str, dict[str, str]],
+    cte_names: set[str],
+    cte_columns: dict[str, set[str]],
+    alias_map: dict[str, str],
+    output_aliases: set[str],
+) -> set[str]:
+    """Every name that may legally be used as an identifier."""
+    names: set[str] = set(alias_map) | set(alias_map.values())
+    names |= set(cte_names) | set(output_aliases)
+    for table, columns in schema_map.items():
+        names.add(table)
+        names.update(columns)
+    for table, columns in cte_columns.items():
+        names.add(table)
+        names.update(columns)
+    return names
+
+
+def _literalize_quoted_columns(statement: exp.Expression, known_names: set[str]) -> None:
+    """Turn ``"text"`` used as a value into a real string literal.
+
+    SQLite accepts double quotes for string literals when the name is not a
+    column (a legacy misfeature), but sqlglot parses ``"2003"`` as an
+    identifier, so a correct ``WHERE year = "2003"`` would be reported as a
+    hallucinated column and refused.  The public dataset and the fine-tuned
+    model both emit that form.  Quoted names that *do* match a table/column/
+    alias/CTE stay identifiers, and qualified names (``t."col"``) are never
+    rewritten.
+    """
+    for column in list(statement.find_all(exp.Column)):
+        ident = column.this
+        if not isinstance(ident, exp.Identifier):
+            continue
+        if not ident.args.get("quoted") or column.table:
+            continue
+        if ident.name.lower() in known_names:
+            continue
+        column.replace(exp.Literal.string(ident.name))
+
+
+def _emit_normalized(statement: exp.Expression) -> str:
+    """Quote identifiers and apply SQLite's LIMIT-before-OFFSET rule."""
+    for identifier in statement.find_all(exp.Identifier):
+        identifier.set("quoted", True)
+    if statement.args.get("offset") is not None and statement.args.get("limit") is None:
+        statement.set("limit", exp.Limit(expression=exp.Literal.number(-1)))
+    return statement.sql(dialect="sqlite")
+
+
 def _normalized_sql(sql: str) -> str:
     """Best-effort SQLite normalisation; never executes anything."""
     try:
         statement = sqlglot.parse_one(sql, read="sqlite")
         if statement is None:
             return sql
-        for identifier in statement.find_all(exp.Identifier):
-            identifier.set("quoted", True)
-        if statement.args.get("offset") is not None and statement.args.get("limit") is None:
-            statement.set("limit", exp.Limit(expression=exp.Literal.number(-1)))
-        return statement.sql(dialect="sqlite")
+        return _emit_normalized(statement)
     except Exception:
         return sql
 
@@ -450,6 +496,13 @@ def check_sql(sql: str, schema_sql: str) -> GuardrailResult:
     alias_map = _extract_aliases(statement)
     output_aliases = _extract_output_aliases(statement)
 
+    _literalize_quoted_columns(
+        statement,
+        _known_identifier_names(
+            schema_map, cte_names, cte_columns, alias_map, output_aliases
+        ),
+    )
+
     hallucinated = _collect_unknown_identifiers(
         statement,
         schema_map,
@@ -459,7 +512,7 @@ def check_sql(sql: str, schema_sql: str) -> GuardrailResult:
         output_aliases,
     )
 
-    normalized = _normalized_sql(sql_text)
+    normalized = _emit_normalized(statement)
 
     if hallucinated:
         return GuardrailResult(
@@ -544,7 +597,7 @@ def execute_readonly(
     try:
         connection.execute("PRAGMA query_only = ON")
         # `PRAGMA query_only` is set after synthetic rows are inserted.
-        executable_sql = _normalized_for_execution(sql)
+        executable_sql = verdict.normalized_sql or _normalized_for_execution(sql)
         started = time.monotonic()
 
         def progress_handler() -> int:
