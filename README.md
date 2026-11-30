@@ -425,29 +425,44 @@ local model.
 
 ## 8. Streamlit app (Phase 6)
 
-```powershell
-# .venv-app
-.\.venv-app\Scripts\Activate.ps1
+Local `.venv-app` (never `.venv-train` for the app):
 
-# Optional: point at your uploaded GGUF (defaults are placeholders)
+```powershell
+cd text2sql
+.\.venv-app\Scripts\Activate.ps1                 # .venv-app
+
+# optional local GGUF instead of downloading:
+# $env:MODEL_PATH = "C:\models\qwen2.5-coder-1.5b-sql-q4_k_m.gguf"
+
+# optional download source (defaults are placeholders you will replace):
 $env:MODEL_REPO = "your-hf-user/text2sql-qwen2.5-coder-1.5b-gguf"
 $env:MODEL_FILE = "qwen2.5-coder-1.5b-sql-q4_k_m.gguf"
 $env:N_THREADS = "4"
+$env:N_CTX = "2048"
+$env:N_GPU_LAYERS = "0"
+$env:MAX_TOKENS = "256"
+# $env:HF_TOKEN = "..."   # private model repos
 
 streamlit run app/streamlit_app.py
 ```
 
-The app loads the GGUF once with `st.cache_resource`; the GGUF itself is not in
-the repo. It is downloaded at startup with
-`huggingface_hub.hf_hub_download(MODEL_REPO, MODEL_FILE)`.
+The app loads the **local GGUF** once with `@st.cache_resource`
+(`app_core.inference.load_model`); the GGUF itself is **not** in the repo.
+At startup it uses `huggingface_hub.hf_hub_download(repo_id=MODEL_REPO,
+filename=MODEL_FILE, cache_dir=..., token=HF_TOKEN)` unless `MODEL_PATH`
+points to an existing `.gguf`. **No external LLM API.** CPU-only:
+`n_ctx=2048`, `n_threads` configurable, `n_gpu_layers=0`, `max_tokens=256`,
+`temperature=0`. Model-loading and generation errors are shown, not hidden.
 
 Tabs:
 
-1. **Generate** – schema text area (3 preloaded examples), question, mode
-   selector, auto-retry toggle, generated SQL, guardrail verdict, sandbox
-   result, latency, retry history.
-2. **Debug SQL** – broken query + schema + error message → fixed query.
-3. **Metrics** – reads `results/summary.csv` and PNG charts for the live demo.
+1. **Generate** - schema text area (3 preloaded examples), question, prompt
+   mode (**zero-shot / few-shot / CoT**), **auto-retry on error**, generated
+   SQL, green/red guardrail verdict + `hallucinated_identifiers`, sandbox
+   `st.dataframe`, latency, attempts, retry history.
+2. **Debug SQL** - broken query + schema + error message -> fixed safe query.
+3. **Metrics** - `results/summary.csv`, `results/charts/*.png`,
+   `results/eval_summary.md`; honest empty/TODO if Phase 5 has not run.
 
 ---
 
@@ -468,26 +483,50 @@ Q4_K_M GGUF on CPU; no GPU is required.
 
 2. **Push this repo to a Space** (Docker SDK). The YAML header at the top of
    this README is already the Spaces header (`sdk: docker`, `app_port: 7860`).
+   `.venv-*`, `out/`, `*.gguf` are not pushed; `results/` may be included.
 
-3. **Set Space variables** in *Settings → Variables and secrets*:
+   ```powershell
+   git remote add space https://huggingface.co/spaces/your-user/Text_to_sql
+   git push space main
+   ```
+
+3. **Set Space variables** in *Settings > Variables and secrets*:
 
    ```
    MODEL_REPO=your-user/text2sql-qwen2.5-coder-1.5b-gguf
    MODEL_FILE=qwen2.5-coder-1.5b-sql-q4_k_m.gguf
    N_THREADS=2
    N_CTX=2048
+   N_GPU_LAYERS=0
+   MAX_TOKENS=256
+   TEMPERATURE=0.0
+   # MODEL_PATH=/app/.cache/models/qwen2.5-coder-1.5b-sql-q4_k_m.gguf
+   # HF_TOKEN=hf_...
    ```
 
-4. The Dockerfile runs:
+4. **Dockerfile** (`python:3.11-slim`, build tools + prebuilt CPU
+   `llama-cpp-python`, copy only app + `data/fake_db.py` + `app_core` +
+   `results`, **no GGUF**, no `.venv-*`, no torch, `EXPOSE 7860`) runs:
 
    ```
    streamlit run app/streamlit_app.py --server.port 7860 --server.address 0.0.0.0
    ```
 
-**Fallback if free CPU is too slow:** upload the 0.5B Q4_K_M GGUF instead and
-set `MODEL_REPO` / `MODEL_FILE` to it. The app is CPU-only and stays responsive
-with `n_ctx=2048`, `n_threads` configurable, `max_tokens=256`,
-`temperature=0`.
+   No `.venv-app` is used inside the container. CPU-only; no GPU required.
+
+### Local Docker (CPU)
+
+```powershell
+cd text2sql
+docker build -t text2sql-assistant .
+docker run --rm -p 7860:7860 `
+  -e MODEL_REPO=your-user/text2sql-qwen2.5-coder-1.5b-gguf `
+  -e MODEL_FILE=qwen2.5-coder-1.5b-sql-q4_k_m.gguf `
+  -e N_THREADS=2 `
+  text2sql-assistant
+```
+
+For local app testing outside Docker, activate `.venv-app`. No external API.
 
 ---
 
@@ -586,5 +625,5 @@ The file must contain `question`, `context` and `answer` fields.
 | 3 | Baseline evaluation (3 prompt modes) | ✅ done |
 | 4 | QLoRA training, merge, GGUF doc | ✅ done |
 | 5 | Full evaluation, perplexity, judge, error analysis, quant benchmark | ✅ done |
-| 6 | Streamlit app, Docker, deployment | ⏳ |
+| 6 | Streamlit app, Docker, deployment | ✅ done |
 | 7 | Slides outline with real numbers | ⏳ |
