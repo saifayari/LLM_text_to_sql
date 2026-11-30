@@ -98,7 +98,7 @@ def _prepare_record(record: dict[str, Any], tokenizer: Any) -> dict[str, Any]:
     else:
         raise ValueError(f"record is missing text/messages: {record}")
 
-    return {"text": text, "messages": record.get("messages", [])}
+    return {"text": text}
 
 
 def _load_json_dataset(path: Path, tokenizer: Any) -> Any:
@@ -219,7 +219,7 @@ def _training_arguments(config: dict[str, Any], output_dir: Path, args: argparse
         "dataloader_num_workers": int(train.get("dataloader_num_workers", 0)),
         "group_by_length": bool(train.get("group_by_length", True)),
         "save_safetensors": True,
-        "remove_unused_columns": False,
+        "remove_unused_columns": True,
         "use_cpu": False,
     }
 
