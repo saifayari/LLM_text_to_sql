@@ -117,7 +117,10 @@ DEMO_CASES: tuple[DemoCase, ...] = (
     DemoCase(
         key="employees",
         label="Employees & departments",
-        description="Two related tables: departments and their employees, with salary and hire date.",
+        description=(
+            "Two related tables: departments and their employees, with salary "
+            "and hire date."
+        ),
         schema=EMPLOYEES_SCHEMA,
         examples=(
             ExampleQuestion(

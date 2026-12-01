@@ -24,7 +24,7 @@ import base64
 import sqlite3
 import time
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 import sqlglot
 from sqlglot import exp

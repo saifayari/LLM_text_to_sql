@@ -98,8 +98,6 @@ def _execution_accuracy(
     rows_per_table: int,
     seed: int,
 ) -> dict[str, Any]:
-    from app_core.guardrails import check_sql  # noqa
-
     # Reuse the Phase 3 scorer; local model only.
     metrics = []
     for record in records:

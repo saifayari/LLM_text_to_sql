@@ -28,7 +28,7 @@ import math
 import statistics
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -50,7 +50,6 @@ from app_core.guardrails import (
 )
 from app_core.inference import GenerationConfig, generate_sql, load_model
 from app_core.prompts import UNANSWERABLE, PromptMode
-from data.fake_db import normalize_sqlite_sql
 
 BASE_MODEL = "Qwen/Qwen2.5-Coder-1.5B-Instruct"
 SMOKE_MODEL = "Qwen/Qwen2.5-Coder-0.5B-Instruct"
