@@ -54,14 +54,17 @@ text2sql/
 │   ├── prompts.py             # shared system prompt, few-shot, CoT, parser
 │   ├── guardrails.py          # sqlglot AST safety checks
 │   ├── inference.py           # llama-cpp-python GGUF inference
-│   └── agent.py               # sandbox retry-on-SQL-error loop
+│   ├── agent.py               # sandbox retry-on-SQL-error loop
+│   ├── demo.py                # demo catalog + schema introspection
+│   └── service.py             # app workflow (ask / repair), no Streamlit
 ├── eval/
 │   ├── evaluate.py            # all configurations -> results/
 │   ├── perplexity.py          # base vs. fine-tuned perplexity
 │   ├── llm_judge.py           # local LLM-as-a-judge (1-5)
 │   ├── error_analysis.py      # taxonomy, hallucinations, ambiguity, French
 │   └── benchmark_quant.py     # FP16 vs. Q4_K_M
-├── app/streamlit_app.py       # Streamlit UI
+├── app/streamlit_app.py       # Streamlit UI (presentation only)
+├── .streamlit/config.toml     # app theme
 ├── Dockerfile                 # HF Spaces (Docker SDK), port 7860
 ├── results/                   # generated metrics, charts, summary.csv
 ├── report/slides_outline.md   # 12-14 slide outline for a 15-min talk
@@ -438,44 +441,105 @@ local model.
 
 ## 8. Streamlit app (Phase 6)
 
-Local `.venv-app` (never `.venv-train` for the app):
+The app is a local demo UI around the same inference, guardrail and execution
+modules used by the evaluator. It defaults to the merged Q4_K_M GGUF created in
+Phase 4:
+
+`out/gguf/qwen2.5-coder-1.5b-sql-q4_k_m.gguf`
+
+No download is required on the demo machine.
+
+### Launch (Windows, `.venv-app`)
 
 ```powershell
 cd text2sql
-.\.venv-app\Scripts\Activate.ps1                 # .venv-app
+.\.venv-app\Scripts\Activate.ps1
 
-# optional local GGUF instead of downloading:
+# optional overrides
 # $env:MODEL_PATH = "C:\models\qwen2.5-coder-1.5b-sql-q4_k_m.gguf"
-
-# optional download source (defaults are placeholders you will replace):
-$env:MODEL_REPO = "your-hf-user/text2sql-qwen2.5-coder-1.5b-gguf"
-$env:MODEL_FILE = "qwen2.5-coder-1.5b-sql-q4_k_m.gguf"
-$env:N_THREADS = "4"
-$env:N_CTX = "2048"
-$env:N_GPU_LAYERS = "0"
-$env:MAX_TOKENS = "256"
-# $env:HF_TOKEN = "..."   # private model repos
+# $env:N_THREADS = "8"
+# $env:N_CTX = "2048"
+# $env:N_GPU_LAYERS = "0"
+# $env:MAX_TOKENS = "256"
+# $env:TEMPERATURE = "0"
 
 streamlit run app/streamlit_app.py
 ```
 
-The app loads the **local GGUF** once with `@st.cache_resource`
-(`app_core.inference.load_model`); the GGUF itself is **not** in the repo.
-At startup it uses `huggingface_hub.hf_hub_download(repo_id=MODEL_REPO,
-filename=MODEL_FILE, cache_dir=..., token=HF_TOKEN)` unless `MODEL_PATH`
-points to an existing `.gguf`. **No external LLM API.** CPU-only:
-`n_ctx=2048`, `n_threads` configurable, `n_gpu_layers=0`, `max_tokens=256`,
-`temperature=0`. Model-loading and generation errors are shown, not hidden.
+Open <http://localhost:8501>. If `streamlit` is not on `PATH`, use:
 
-Tabs:
+```powershell
+.\.venv-app\Scripts\python.exe -m streamlit run app/streamlit_app.py
+```
 
-1. **Generate** - schema text area (3 preloaded examples), question, prompt
-   mode (**zero-shot / few-shot / CoT**), **auto-retry on error**, generated
-   SQL, green/red guardrail verdict + `hallucinated_identifiers`, sandbox
-   `st.dataframe`, latency, attempts, retry history.
-2. **Debug SQL** - broken query + schema + error message -> fixed safe query.
-3. **Metrics** - `results/summary.csv`, `results/charts/*.png`,
-   `results/eval_summary.md`; honest empty/TODO if Phase 5 has not run.
+### Model resolution
+
+1. `MODEL_PATH` if set (the file must exist).
+2. `out/gguf/qwen2.5-coder-1.5b-sql-q4_k_m.gguf` if present.
+3. `huggingface_hub.hf_hub_download(MODEL_REPO, MODEL_FILE)` if `MODEL_REPO` is
+   a real repo (`your-hf-user/...` is treated as a placeholder).
+4. Otherwise a clear setup banner is shown; the schema explorer and metrics
+   remain usable.
+
+The model is loaded once with `@st.cache_resource` through
+`app_core.inference.load_model`. CPU-only by default (`n_gpu_layers=0`),
+`n_ctx=2048`, `max_tokens=256`, greedy decoding (`temperature=0`). **No external
+LLM API.**
+
+### Tabs
+
+1. **Ask** - demo database or custom DDL, clickable example questions,
+   fine-tuned prompt by default (also zero-shot / few-shot / CoT), auto-retry,
+   generated SQL, guardrail verdict with unknown identifiers, read-only result
+   table, CSV download, latency / attempts / row count, retry history and
+   normalized SQL. Generation, validation and execution errors are shown as
+   clear callouts.
+2. **Schema explorer** - tables, columns, types, primary/foreign keys, row
+   counts, sample rows, per-table DDL and full DDL.
+3. **Debug SQL** - paste a broken query, schema and SQLite error; the model
+   returns one corrected `SELECT`, validated and executed normally.
+4. **Metrics** - `results/summary.csv`, `results/charts/*.png`,
+   `results/gguf_comparison.md`, `results/quantization_benchmark.md` and
+   `results/eval_summary.md`; missing artifacts are labelled, never invented.
+
+### Demo data and safety
+
+The three demo databases (Employees, E-commerce, School) are **not files**:
+`app_core.demo.inspect_schema` builds deterministic in-memory SQLite databases
+with `data.fake_db.build_database`. Row values are synthetic; trusted example
+`hint_sql` only seeds plausible values, exactly as in evaluation. Model output
+is never used as a hint.
+
+Every generated query still goes through:
+
+* `check_sql` - sqlglot AST: one `SELECT`, no writes/DDL/PRAGMA/ATTACH, schema
+  identifier checks;
+* `execute_readonly` - fresh in-memory database, `PRAGMA query_only`, progress
+  handler timeout, row cap.
+
+The app adds **no second execution path**. Questions and schemas are treated as
+data, not instructions; model output is rendered as text/code, never HTML.
+
+### Application tests
+
+The workflow is UI-free and tested without a model or Streamlit:
+
+```powershell
+.\.venv-train\Scripts\python.exe -m pytest -q
+```
+
+`tests/test_app_service.py` covers success, guardrail rejection, execution
+errors, `UNANSWERABLE`, retry recovery/exhaustion, hint isolation, repair
+feedback, schema introspection and model-path resolution.
+
+### Troubleshooting
+
+* **No local GGUF found** - create it with `train/gguf_conversion_log.md` or set
+  `MODEL_PATH`.
+* **`streamlit` not recognized** - use the `python -m streamlit` form above.
+* **First response is slow** - the model is loaded once; later questions reuse
+  the cached model.
+* **Port 8501 busy** - add `--server.port 8502`.
 
 ---
 

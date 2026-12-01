@@ -44,6 +44,7 @@ RUN python -m pip install --no-cache-dir llama-cpp-python==0.3.2 \
     && python -m pip install --no-cache-dir -r requirements.txt
 
 # Copy only what the app needs. The GGUF model is not copied.
+COPY .streamlit ./.streamlit
 COPY app ./app
 COPY app_core ./app_core
 COPY data/fake_db.py ./data/fake_db.py

@@ -152,6 +152,7 @@ def run_with_retry(
     row_cap: int = 100,
     rows_per_table: int = 6,
     seed: int = 42,
+    hint_sql: str | None = None,
 ) -> RetryResult:
     """Generate → guardrail → sandbox execute → retry on error.
 
@@ -167,7 +168,8 @@ def run_with_retry(
             ``None``, :func:`app_core.inference.generate_sql` is used.
         execute_fn: Optional test injection. Called as
             ``execute_fn(sql, schema, timeout_seconds=..., row_cap=...,
-            rows_per_table=..., seed=...)``. Default:
+            rows_per_table=..., seed=..., hint_sql=...)`` when a hint is
+            provided. Default:
             :func:`app_core.guardrails.execute_readonly`.
         check_fn: Optional guardrail injection; default :func:`check_sql`.
         max_retries: Number of retries **after** the first attempt. Must be
@@ -176,6 +178,8 @@ def run_with_retry(
         row_cap: Sandbox row cap.
         rows_per_table: Synthetic rows per table in the sandbox.
         seed: Deterministic sandbox seed.
+        hint_sql: Optional trusted SQL used only to seed realistic values in the
+            synthetic sandbox. Never pass model output here.
 
     Returns:
         :class:`RetryResult`. ``UNANSWERABLE`` returns ``ok=False`` with no
@@ -252,14 +256,15 @@ def run_with_retry(
             continue
 
         try:
-            execution = run_execution(
-                sql,
-                schema,
-                timeout_seconds=timeout_seconds,
-                row_cap=row_cap,
-                rows_per_table=rows_per_table,
-                seed=seed,
-            )
+            execute_kwargs: dict[str, Any] = {
+                "timeout_seconds": timeout_seconds,
+                "row_cap": row_cap,
+                "rows_per_table": rows_per_table,
+                "seed": seed,
+            }
+            if hint_sql is not None:
+                execute_kwargs["hint_sql"] = hint_sql
+            execution = run_execution(sql, schema, **execute_kwargs)
         except (UnsafeSQLError, SQLiteExecutionError, SQLiteTimeoutError) as exc:
             error_text = str(exc)
             feedback = _feedback_execution(sql, error_text)
