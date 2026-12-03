@@ -25,8 +25,9 @@ import math
 import os
 import random
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 # Make repo root importable when run as ``python train/finetune_qlora.py``.
 ROOT = Path(__file__).resolve().parents[1]

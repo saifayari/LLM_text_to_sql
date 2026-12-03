@@ -35,20 +35,19 @@ RUN apt-get update \
 
 RUN python -m pip install --upgrade pip wheel setuptools
 
-# llama-cpp-python prebuilt CPU wheel first; source build fallback uses installed cmake.
+# Prebuilt CPU wheel first; source build fallback uses the installed cmake.
 COPY requirements.txt ./requirements.txt
 RUN python -m pip install --no-cache-dir llama-cpp-python==0.3.2 \
       --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
       --only-binary=llama-cpp-python \
-    || python -m pip install --no-cache-dir llama-cpp-python==0.3.2 \
-    && python -m pip install --no-cache-dir -r requirements.txt
+    || python -m pip install --no-cache-dir llama-cpp-python==0.3.2
+RUN python -m pip install --no-cache-dir -r requirements.txt
 
 # Copy only what the app needs. The GGUF model is not copied.
 COPY .streamlit ./.streamlit
 COPY app ./app
 COPY app_core ./app_core
 COPY data/fake_db.py ./data/fake_db.py
-COPY results ./results
 
 RUN mkdir -p /app/.cache/models /app/.cache/huggingface
 

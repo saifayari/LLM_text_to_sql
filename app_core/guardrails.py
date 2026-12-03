@@ -102,7 +102,7 @@ class SchemaError(RuntimeError):
 class UnsafeSQLError(RuntimeError):
     """Raised when generated SQL is rejected by guardrails."""
 
-    def __init__(self, verdict: "GuardrailResult") -> None:
+    def __init__(self, verdict: GuardrailResult) -> None:
         super().__init__(verdict.reason)
         self.verdict = verdict
 
@@ -412,17 +412,6 @@ def _emit_normalized(statement: exp.Expression) -> str:
     return statement.sql(dialect="sqlite")
 
 
-def _normalized_sql(sql: str) -> str:
-    """Best-effort SQLite normalisation; never executes anything."""
-    try:
-        statement = sqlglot.parse_one(sql, read="sqlite")
-        if statement is None:
-            return sql
-        return _emit_normalized(statement)
-    except Exception:
-        return sql
-
-
 def check_sql(sql: str, schema_sql: str) -> GuardrailResult:
     """Validate one SQLite SELECT query against a schema.
 
@@ -615,7 +604,7 @@ def execute_readonly(
         connection.set_progress_handler(None, 0)
 
         truncated = len(fetched) > row_cap
-        rows = [list(_jsonable(value) for value in row) for row in fetched[:row_cap]]
+        rows = [[_jsonable(value) for value in row] for row in fetched[:row_cap]]
 
         return ExecutionResult(
             columns=columns,
@@ -641,8 +630,3 @@ def execute_readonly(
         except sqlite3.Error:
             pass
         connection.close()
-
-
-def safe_result_or_rejection(sql: str, schema_sql: str) -> GuardrailResult:
-    """Convenience helper returning a verdict without executing."""
-    return check_sql(sql, schema_sql)

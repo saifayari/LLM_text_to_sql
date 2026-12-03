@@ -28,9 +28,10 @@ import math
 import statistics
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 # Make repo root importable when run as ``python eval/evaluate.py``.
 ROOT = Path(__file__).resolve().parents[1]
@@ -546,27 +547,23 @@ def evaluate_example(
 
     # Guardrails on final prediction.
     if predicted_sql.strip().upper() == UNANSWERABLE:
-        verdict_ok = False
         hallucinated: list[str] = []
         safe_sql = False
         unanswerable = True
     else:
         verdict = check_sql(predicted_sql, schema)
-        verdict_ok = verdict.ok
         hallucinated = list(verdict.hallucinated_identifiers)
         safe_sql = verdict.ok
         unanswerable = False
 
     # Execute predicted on the same synthetic sandbox as gold.
     pred_rows: list[list[Any]] | None = None
-    pred_columns: list[str] = []
     execution_success = False
 
     if safe_sql:
         if agent and pred_execution is not None:
             execution_success = True
             pred_rows = pred_execution.rows
-            pred_columns = pred_execution.columns
         else:
             try:
                 execution = execute_readonly(
@@ -580,7 +577,6 @@ def evaluate_example(
                 )
                 execution_success = True
                 pred_rows = execution.rows
-                pred_columns = execution.columns
             except (UnsafeSQLError, SQLiteExecutionError, SQLiteTimeoutError) as exc:
                 error = f"execution error: {exc}"
             except Exception as exc:
@@ -588,7 +584,6 @@ def evaluate_example(
 
     # Gold on a separate synthetic sandbox.
     gold_rows: list[list[Any]] | None = None
-    gold_columns: list[str] = []
     gold_executable = False
     try:
         gold_execution = execute_readonly(
@@ -602,7 +597,6 @@ def evaluate_example(
         )
         gold_executable = True
         gold_rows = gold_execution.rows
-        gold_columns = gold_execution.columns
     except Exception as exc:
         # Dataset inconsistencies are counted, not hidden. See `gold_executable`.
         gold_error = f"gold execution error: {exc}"
@@ -688,25 +682,25 @@ def _markdown_table(summaries: Sequence[dict[str, Any]]) -> str:
         "N",
     ]
     lines = ["| " + " | ".join(headers) + " |", "|" + "|".join(["---"] * len(headers)) + "|"]
-    for row in summaries:
-        def fmt(key: str) -> str:
-            value = row.get(key)
-            if value is None:
-                return "TODO"
-            if isinstance(value, float):
-                return f"{value:.3f}"
-            return str(value)
+    def _fmt(row: dict[str, Any], key: str) -> str:
+        value = row.get(key)
+        if value is None:
+            return "TODO"
+        if isinstance(value, float):
+            return f"{value:.3f}"
+        return str(value)
 
+    for row in summaries:
         lines.append(
             "| "
             + " | ".join(
                 [
                     str(row["config"]),
-                    fmt("execution_accuracy"),
-                    fmt("execution_accuracy_on_gold_executable"),
-                    fmt("exact_match"),
-                    fmt("valid_sql_rate"),
-                    fmt("hallucinated_identifier_rate"),
+                    _fmt(row, "execution_accuracy"),
+                    _fmt(row, "execution_accuracy_on_gold_executable"),
+                    _fmt(row, "exact_match"),
+                    _fmt(row, "valid_sql_rate"),
+                    _fmt(row, "hallucinated_identifier_rate"),
                     str(row["n"]),
                 ]
             )

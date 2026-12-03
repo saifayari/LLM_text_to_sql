@@ -5,12 +5,22 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 out/
-results/cache/
-results/tmp/
+models/
+tools/
+train/
+eval/
+tests/
+report/
+config/
+results/
+data/processed/
+data/raw/
+data/cache/
+*.jsonl
 *.gguf
 *.bin
 *.safetensors
 *.pt
 *.pth
-# keep results/summary.csv, results/charts/*.png, results/.gitkeep, results/eval_summary.md

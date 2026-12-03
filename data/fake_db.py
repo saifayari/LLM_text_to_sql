@@ -19,9 +19,10 @@ from __future__ import annotations
 import hashlib
 import re
 import sqlite3
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 import sqlglot
 from sqlglot import exp
@@ -338,7 +339,7 @@ def _literal_value(node: Any) -> int | float | str | None:
         return None
 
 
-def _hint_values(value: int | float | str, op: str) -> list[Any]:
+def _hint_values(value: float | str, op: str) -> list[Any]:
     """Generate values that make a comparison likely to return rows."""
     if isinstance(value, bool):
         return [int(value)]

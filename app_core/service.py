@@ -8,17 +8,18 @@ with a fake model and a fake executor.  Safety is delegated to the existing
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from app_core.agent import Attempt, run_with_retry
 from app_core.guardrails import (
+    UNANSWERABLE,
     ExecutionResult,
     GuardrailResult,
     SQLiteExecutionError,
     SQLiteTimeoutError,
-    UNANSWERABLE,
     UnsafeSQLError,
     check_sql,
     execute_readonly,

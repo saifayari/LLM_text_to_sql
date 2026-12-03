@@ -26,7 +26,7 @@ deployment all run from local or self-hosted open weights.
 | Deployment | GGUF Q4_K_M served on CPU by `llama-cpp-python`, Streamlit UI, Docker on Hugging Face Spaces |
 
 > **University project checklist** (details in later sections and in
-> `report/slides_outline.md`):
+> `report/report.md`):
 > 1. architecture justification, 2. frameworks, 3. prompt-engineering ablation,
 > 4. quantitative evaluation, 5. limits + safety, 6. GGUF quantization bonus.
 
@@ -55,7 +55,6 @@ text2sql/
 │   ├── guardrails.py          # sqlglot AST safety checks
 │   ├── inference.py           # llama-cpp-python GGUF inference
 │   ├── agent.py               # sandbox retry-on-SQL-error loop
-│   ├── demo.py                # demo catalog + schema introspection
 │   └── service.py             # app workflow (ask / repair), no Streamlit
 ├── eval/
 │   ├── evaluate.py            # all configurations -> results/
@@ -66,8 +65,8 @@ text2sql/
 ├── app/streamlit_app.py       # Streamlit UI (presentation only)
 ├── .streamlit/config.toml     # app theme
 ├── Dockerfile                 # HF Spaces (Docker SDK), port 7860
-├── results/                   # generated metrics, charts, summary.csv
-├── report/slides_outline.md   # 12-14 slide outline for a 15-min talk
+├── results/                   # recorded metrics, charts, summary.csv
+├── report/report.md           # full project report (real numbers)
 └── tests/                     # pytest suite
 ```
 
@@ -435,7 +434,32 @@ questions + **French** test + **dataset-bias** discussion; honest TODO if no
 local model.
 
 > Results are filled in only after the corresponding command has actually run.
-> Until then the README and slides say **TODO**; no metric is invented.
+> Until then the README and report say **TODO**; no metric is invented.
+
+### Recorded results
+
+All numbers below come from `results/summary.csv` and
+`results/gguf_q4_k_m/summary.csv` (300 held-out examples, greedy decoding).
+Execution accuracy is measured on the deterministic **synthetic** SQLite
+sandbox described in §3, so it is reported next to exact match and valid-SQL
+rate rather than as a real-database benchmark.
+
+| Config | N | Exec acc | Exec acc (gold exec) | Exact match | Valid SQL | Hallucinated | Mean latency |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `base_zero_shot` (A) | 300 | 0.450 | 0.453 | 0.060 | 0.973 | 0.020 | 4224 ms |
+| `fine_tuned_zero_shot` (D) | 300 | 0.853 | 0.859 | 0.760 | 0.983 | 0.010 | 3948 ms |
+| `fine_tuned_zero_shot` Q4_K_M (GGUF, CPU) | 300 | 0.837 | 0.842 | 0.757 | 0.977 | 0.007 | 1499 ms |
+
+`gold_executable = 298/300`: two gold queries are invalid by dataset defect
+(missing `mailshot_customers.outcome_code`; unparseable `18-49` DDL). The
+same-CPU FP16-vs-Q4_K_M benchmark (50 examples) is in
+`results/quantization_benchmark.*`.
+
+**Not yet run (TODO, not invented):** `base_few_shot` (B), `base_cot` (C),
+`fine_tuned_agent` (E), `fine_tuned_0_5b` (F), perplexity, local LLM-as-a-judge,
+error taxonomy, 20 ambiguous questions, French test, and the dataset-bias
+analysis. The fine-tuned model is a 200-step run (≈0.84 epoch equivalent), not
+the full 2-epoch schedule.
 
 ---
 
@@ -478,37 +502,36 @@ Open <http://localhost:8501>. If `streamlit` is not on `PATH`, use:
 2. `out/gguf/qwen2.5-coder-1.5b-sql-q4_k_m.gguf` if present.
 3. `huggingface_hub.hf_hub_download(MODEL_REPO, MODEL_FILE)` if `MODEL_REPO` is
    a real repo (`your-hf-user/...` is treated as a placeholder).
-4. Otherwise a clear setup banner is shown; the schema explorer and metrics
-   remain usable.
+4. Otherwise a clear setup banner is shown and generation stays disabled; the
+   schema and question inputs remain visible.
 
 The model is loaded once with `@st.cache_resource` through
 `app_core.inference.load_model`. CPU-only by default (`n_gpu_layers=0`),
 `n_ctx=2048`, `max_tokens=256`, greedy decoding (`temperature=0`). **No external
 LLM API.**
 
-### Tabs
+### Interface
 
-1. **Ask** - demo database or custom DDL, clickable example questions,
-   fine-tuned prompt by default (also zero-shot / few-shot / CoT), auto-retry,
-   generated SQL, guardrail verdict with unknown identifiers, read-only result
-   table, CSV download, latency / attempts / row count, retry history and
-   normalized SQL. Generation, validation and execution errors are shown as
-   clear callouts.
-2. **Schema explorer** - tables, columns, types, primary/foreign keys, row
-   counts, sample rows, per-table DDL and full DDL.
-3. **Debug SQL** - paste a broken query, schema and SQLite error; the model
-   returns one corrected `SELECT`, validated and executed normally.
-4. **Metrics** - `results/summary.csv`, `results/charts/*.png`,
-   `results/gguf_comparison.md`, `results/quantization_benchmark.md` and
-   `results/eval_summary.md`; missing artifacts are labelled, never invented.
+A single, intentionally minimal page:
 
-### Demo data and safety
+1. **Schema** - paste `CREATE TABLE` statements (a small two-table example is
+   prefilled).
+2. **Question** - ask in plain English.
+3. **Generate SQL** - the model generates one query, the guardrails validate it,
+   and the read-only sandbox executes it. The page shows the SQL, the verdict,
+   the result table and a CSV download.
 
-The three demo databases (Employees, E-commerce, School) are **not files**:
-`app_core.demo.inspect_schema` builds deterministic in-memory SQLite databases
-with `data.fake_db.build_database`. Row values are synthetic; trusted example
-`hint_sql` only seeds plausible values, exactly as in evaluation. Model output
-is never used as a hint.
+Retries are automatic (up to 2 after the first attempt) and a successful result
+is kept in the session so it survives Streamlit reruns. The UI deliberately
+shows **no model name, prompt mode, fine-tuning details or evaluation metrics**;
+those live in this README and in `report/report.md`.
+
+### Data and safety
+
+The prefilled schema is a small two-table example. Rows are **not files**:
+`data.fake_db.build_database` builds a deterministic in-memory SQLite database
+from the pasted DDL. Row values are synthetic. The UI never seeds the sandbox
+with model output (no `hint_sql` is passed from the page).
 
 Every generated query still goes through:
 
@@ -526,6 +549,7 @@ The workflow is UI-free and tested without a model or Streamlit:
 
 ```powershell
 .\.venv-train\Scripts\python.exe -m pytest -q
+.\.venv-train\Scripts\ruff.exe check .
 ```
 
 `tests/test_app_service.py` covers success, guardrail rejection, execution
@@ -709,6 +733,14 @@ The file must contain `question`, `context` and `answer` fields.
 | 2 | Prompts, guardrails, inference, agent loop, tests | ✅ done |
 | 3 | Baseline evaluation (3 prompt modes) | ✅ done |
 | 4 | QLoRA training, merge, GGUF doc | ✅ done |
-| 5 | Full evaluation, perplexity, judge, error analysis, quant benchmark | ✅ done |
-| 6 | Streamlit app, Docker, deployment | ✅ done |
-| 7 | Slides outline with real numbers | ⏳ |
+| 5 | Evaluation: A/D + quantization benchmark recorded; B/C/E/F, perplexity, judge, error analysis pending | 🟡 partial |
+| 6 | Streamlit app (minimal interface), Docker, deployment | ✅ done |
+| 7 | Written report with real numbers (`report/report.md`) | ✅ done |
+
+---
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE).
+Third-party artifacts keep their own licenses: Qwen2.5-Coder is Apache-2.0 and
+the dataset follows its Hugging Face card.

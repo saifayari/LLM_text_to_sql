@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
+from app_core.prompts import SYSTEM_PROMPT
 from data.prepare_data import (
+    fingerprint_test_set,
     format_record,
     make_splits,
     read_jsonl,
-    fingerprint_test_set,
     write_jsonl,
 )
-from app_core.prompts import SYSTEM_PROMPT
 
 
 def _examples(count: int) -> list[dict]:

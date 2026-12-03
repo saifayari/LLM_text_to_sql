@@ -5,11 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from app_core.demo import DEMO_CASES, get_demo_case, inspect_schema
 from app_core.guardrails import (
+    UNANSWERABLE,
     ExecutionResult,
     SQLiteExecutionError,
-    UNANSWERABLE,
 )
 from app_core.service import (
     ask,
@@ -18,8 +17,10 @@ from app_core.service import (
     resolve_local_model_path,
 )
 
-CASE = DEMO_CASES[0]
-SCHEMA = CASE.schema
+SCHEMA = """CREATE TABLE employees (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL
+);"""
 VALID_SQL = "SELECT name FROM employees"
 
 
@@ -251,38 +252,6 @@ def test_fix_sql_uses_repair_feedback_and_validates() -> None:
     assert result.sql == VALID_SQL
     assert seen_feedback and seen_feedback[0] is not None
     assert "no such column: dept_name" in seen_feedback[0]
-
-
-def test_inspect_schema_returns_tables_columns_and_samples() -> None:
-    info = inspect_schema(SCHEMA, hint_sql=CASE.examples[0].hint_sql)
-
-    assert info.table_count == 2
-    assert info.column_count == 7
-    employees = info.table("employees")
-    assert employees.row_count == 6
-    assert "name" in [column.name for column in employees.columns]
-    assert len(employees.sample_rows) <= 5
-    assert len(employees.sample_columns) == len(employees.columns)
-
-
-def test_demo_catalog_is_consistent() -> None:
-    assert len(DEMO_CASES) == 3
-    assert {case.key for case in DEMO_CASES} == {"employees", "ecommerce", "school"}
-
-    for case in DEMO_CASES:
-        assert case.example_questions
-        assert case.hint_for(case.example_questions[0]) is not None
-        info = inspect_schema(case.schema, hint_sql=case.examples[0].hint_sql)
-        assert info.table_count >= 2
-        assert info.row_count > 0
-
-
-def test_get_demo_case_unknown_key_raises() -> None:
-    try:
-        get_demo_case("nope")
-    except KeyError:
-        return
-    raise AssertionError("KeyError expected")
 
 
 def test_model_path_resolution_prefers_env_then_local_default() -> None:

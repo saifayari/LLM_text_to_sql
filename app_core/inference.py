@@ -13,7 +13,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app_core.prompts import PROMPT_MODES, UNANSWERABLE, PromptMode, build_messages, parse_sql_output
+from app_core.prompts import (
+    PROMPT_MODES,
+    UNANSWERABLE,
+    PromptMode,
+    build_messages,
+    parse_sql_output,
+)
 
 ModelLike = Any
 

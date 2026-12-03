@@ -1,0 +1,15 @@
+target-version = "py311"
+line-length = 100
+
+[lint]
+# Keep the baseline small and high-signal: syntax errors, undefined names,
+# unused imports/variables, and import order.
+select = ["E4", "E7", "E9", "F", "I"]
+
+[lint.per-file-ignores]
+# Standalone scripts insert the repository root into sys.path before importing
+# first-party modules, so imports legitimately follow the insert.
+"app/*.py" = ["E402"]
+"data/*.py" = ["E402"]
+"eval/*.py" = ["E402"]
+"train/*.py" = ["E402"]

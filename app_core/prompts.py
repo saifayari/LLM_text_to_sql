@@ -17,7 +17,8 @@ Four modes are supported (the prompt-engineering ablation):
 from __future__ import annotations
 
 import re
-from typing import Literal, Sequence
+from collections.abc import Sequence
+from typing import Literal
 
 import sqlglot
 

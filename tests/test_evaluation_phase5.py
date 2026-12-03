@@ -13,9 +13,9 @@ from eval.error_analysis import (
     _norm,
     classify_failure,
 )
-from eval.llm_judge import _completion_text, parse_judge_output
-from eval.perplexity import _fmt, _example_text
 from eval.evaluate import _write_charts, _write_summary
+from eval.llm_judge import _completion_text, parse_judge_output
+from eval.perplexity import _example_text, _fmt
 
 SCHEMA = "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT);"
 GOLD = "SELECT name FROM users;"

@@ -87,7 +87,3 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
-
-# Keep the empty results/report folders in git
-!results/.gitkeep
-!report/.gitkeep

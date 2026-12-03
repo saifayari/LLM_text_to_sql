@@ -12,14 +12,15 @@ a LangChain wrapper, wrap :func:`app_core.inference.generate_sql` and
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Protocol
+from typing import Any
 
 from app_core.guardrails import (
+    UNANSWERABLE,
     GuardrailResult,
     SQLiteExecutionError,
     SQLiteTimeoutError,
-    UNANSWERABLE,
     UnsafeSQLError,
     check_sql,
     execute_readonly,
@@ -30,17 +31,6 @@ from app_core.prompts import PromptMode
 GenerateFn = Callable[..., str]
 ExecuteFn = Callable[..., Any]
 CheckFn = Callable[[str, str], GuardrailResult]
-
-
-class _GenerateSQL(Protocol):
-    def __call__(
-        self,
-        schema: str,
-        question: str,
-        mode: PromptMode,
-        *,
-        feedback: str | None = None,
-    ) -> str: ...
 
 
 @dataclass

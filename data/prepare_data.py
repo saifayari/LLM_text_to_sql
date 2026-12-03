@@ -16,9 +16,10 @@ import hashlib
 import json
 import random
 import sys
-from datetime import datetime, timezone
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 # Make ``app_core`` importable when the script is run as ``python data/prepare_data.py``.
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,7 +182,7 @@ def make_splits(
 
     pool = remaining[:train_size]
     val_count = min(
-        max(1, int(round(train_size * val_ratio))) if val_ratio > 0 else 0,
+        max(1, round(train_size * val_ratio)) if val_ratio > 0 else 0,
         len(pool) - 1,
     )
     random.Random(seed + 1).shuffle(pool)
@@ -312,7 +313,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "test_size": len(test_records),
         "test_fingerprint": fingerprint,
         "system_prompt_sha256": _sha256_text(SYSTEM_PROMPT),
-        "created_utc": datetime.now(timezone.utc).isoformat(),
+        "created_utc": datetime.now(UTC).isoformat(),
         "files": {
             "train": "train.jsonl",
             "validation": "validation.jsonl",

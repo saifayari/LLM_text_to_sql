@@ -14,9 +14,10 @@ import csv
 import json
 import sys
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import sqlglot
 from sqlglot import exp
@@ -154,9 +155,12 @@ def _schema_tables(schema: str) -> set[str]:
     tables: set[str] = set()
     try:
         for statement in sqlglot.parse(schema, read="sqlite"):
-            if isinstance(statement, exp.Create) and isinstance(statement.this, exp.Schema):
-                if isinstance(statement.this.this, exp.Table):
-                    tables.add(statement.this.this.name.lower())
+            if (
+                isinstance(statement, exp.Create)
+                and isinstance(statement.this, exp.Schema)
+                and isinstance(statement.this.this, exp.Table)
+            ):
+                tables.add(statement.this.this.name.lower())
     except Exception:
         pass
     return tables
@@ -231,7 +235,7 @@ def _where_literals(sql: str) -> tuple[str, ...]:
     where = tree.args.get("where")
     if where is None:
         return ()
-    return tuple(sorted(str(l.this) for l in where.find_all(exp.Literal)))
+    return tuple(sorted(str(literal.this) for literal in where.find_all(exp.Literal)))
 
 
 def _selected_columns(sql: str) -> tuple[str, ...]:
@@ -505,12 +509,18 @@ def _limits_bias_markdown(*, config_name: str, total: int, incorrect: int, hallu
     lines += [
         "",
         "## Hallucinations",
-        "Invented tables/columns are checked with sqlglot against the provided schema and blocked by guardrails; "
-        "execution on a sandbox rejects unknown identifiers.",
+        (
+            "Invented tables/columns are checked with sqlglot against the provided "
+            "schema and blocked by guardrails; execution on a sandbox rejects "
+            "unknown identifiers."
+        ),
         "",
         "## Ambiguity sensitivity",
-        "20 handcrafted vague questions are saved; outputs require a local model, otherwise TODO. "
-        "The model should prefer a safe query or UNANSWERABLE, but ambiguity is a known limit.",
+        (
+            "20 handcrafted vague questions are saved; outputs require a local model, "
+            "otherwise TODO. The model should prefer a safe query or UNANSWERABLE, "
+            "but ambiguity is a known limit."
+        ),
         "",
         "## Multilingual",
         "A small French test is included; the base model and `sql-create-context` are English-skewed, so French accuracy may be lower. Honest TODO if not run.",
