@@ -294,8 +294,9 @@ def _stable_int(*parts: str, mod: int = 1_000_000) -> int:
     return int(digest[:16], 16) % mod
 
 
-def _text_pool(column_name: str) -> tuple[str, ...]:
+def _text_pool(column_name: str, table_name: str = "") -> tuple[str, ...]:
     name = column_name.lower()
+    table = table_name.lower()
     if "email" in name or "mail" in name:
         return ("user1@example.com", "user2@example.com", "user3@example.com", "user4@example.com")
     if "last_name" in name or "lastname" in name or "surname" in name:
@@ -312,6 +313,18 @@ def _text_pool(column_name: str) -> tuple[str, ...]:
         return _PRODUCT_POOL
     if "status" in name or "state" in name:
         return _STATUS_POOL
+
+    # Generic columns such as ``name`` are ambiguous.  Use the table name as a
+    # hint so ``departments.name`` is filled with department names instead of
+    # person names (which made correct SQL look wrong in the demo).
+    if "department" in table or "dept" in table:
+        return _DEPARTMENT_POOL
+    if "product" in table or "item" in table:
+        return _PRODUCT_POOL
+    if "country" in table:
+        return _COUNTRY_POOL
+    if "city" in table:
+        return _CITY_POOL
     if "name" in name:
         return _NAME_POOL
     return _GENERIC_POOL
@@ -590,6 +603,7 @@ def _value_for(
     foreign_value: Any = None,
     hint_values: Sequence[Any] = (),
     rows_per_table: int = 6,
+    table_name: str = "",
 ) -> Any:
     """Generate one deterministic, type-aware value."""
     if foreign_value is not None:
@@ -630,7 +644,7 @@ def _value_for(
             datetime(2023, 1, 1, 9, 0) + timedelta(hours=(row_index * 13 + column_index) % 200)
         ).strftime("%Y-%m-%d %H:%M:%S")
     else:
-        pool = _text_pool(column.name)
+        pool = _text_pool(column.name, table_name)
         # Repeating every two rows creates duplicates without making every
         # value identical.
         value = pool[(row_index // 2 + column_index) % len(pool)]
@@ -691,6 +705,7 @@ def generate_rows(
                         foreign_value,
                         hint_values,
                         rows_per_table,
+                        table_name=spec.name,
                     )
                 )
             rows.append(row)

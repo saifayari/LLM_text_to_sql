@@ -49,6 +49,12 @@ CREATE TABLE employees (
     hired_on DATE
 );"""
 
+EXAMPLE_QUESTIONS = (
+    ("Top salary", "Which department has the highest average salary?"),
+    ("Recent hires", "List employees hired after 2022."),
+    ("Headcount", "How many employees are in each department?"),
+)
+
 # ---------------------------------------------------------------------------
 # Model
 # ---------------------------------------------------------------------------
@@ -112,32 +118,389 @@ def _generation_config() -> GenerationConfig:
 
 CSS = """
 <style>
-  #MainMenu {visibility: hidden;}
-  footer {visibility: hidden;}
-  div[data-testid="stToolbar"] {visibility: hidden; height: 0;}
-  div[data-testid="stAppDeployButton"] {display: none !important;}
-  header[data-testid="stHeader"] {background: transparent;}
-  .block-container {max-width: 980px; padding-top: 2rem; padding-bottom: 2.5rem;}
-  .hero h1 {margin: 0 0 0.4rem 0; font-size: 2.2rem; line-height: 1.15; color: #0f172a;}
-  .hero p {margin: 0 0 0.4rem 0; max-width: 46rem; color: #475569; font-size: 1rem;}
-  .stTextArea textarea {font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;}
-  div[data-testid="stMetric"] {background: #f8fafc; border: 1px solid #e2e8f0;
-      border-radius: 12px; padding: 0.55rem 0.8rem;}
-  @media (max-width: 768px) {
-      .block-container {padding-left: 0.6rem; padding-right: 0.6rem;}
-      .hero h1 {font-size: 1.7rem;}
-  }
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg: #070b16;
+  --line: rgba(148, 163, 184, 0.16);
+  --muted: #94a3b8;
+  --violet: #8b5cf6;
+  --cyan: #22d3ee;
+}
+
+html, body, [class*="css"] {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.stApp {
+  background:
+    radial-gradient(900px 520px at 12% -12%, rgba(124, 58, 237, 0.30), transparent 62%),
+    radial-gradient(780px 480px at 92% -4%, rgba(34, 211, 238, 0.18), transparent 58%),
+    radial-gradient(720px 520px at 52% 112%, rgba(236, 72, 153, 0.10), transparent 62%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stToolbar"] { display: none; }
+#MainMenu { visibility: hidden; }
+footer { visibility: hidden; }
+
+.block-container {
+  max-width: 1080px;
+  padding-top: 2.2rem;
+  padding-bottom: 3rem;
+}
+
+/* ---------- hero ---------- */
+.hero { text-align: center; padding: 0.6rem 0 0.2rem; }
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.38rem 0.72rem;
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  background: rgba(16, 185, 129, 0.08);
+  color: #a7f3d0;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hero-badge .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.9);
+}
+.hero-badge.off {
+  border-color: rgba(248, 113, 113, 0.25);
+  background: rgba(239, 68, 68, 0.08);
+  color: #fecaca;
+}
+.hero-badge.off .dot {
+  background: #f87171;
+  box-shadow: 0 0 12px rgba(248, 113, 113, 0.9);
+}
+
+.hero-icon {
+  width: 64px;
+  height: 64px;
+  margin: 1.35rem auto 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.22), rgba(34, 211, 238, 0.10));
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  box-shadow: 0 12px 40px rgba(124, 58, 237, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.hero h1 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: clamp(2.2rem, 5.5vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+}
+.hero h1 .grad {
+  background: linear-gradient(92deg, #c4b5fd 0%, #8b5cf6 35%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero p {
+  max-width: 660px;
+  margin: 1rem auto 0;
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+.pipeline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 1.25rem auto 0;
+}
+.pipeline .step {
+  padding: 0.3rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(148, 163, 184, 0.06);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.pipeline .arrow { color: #475569; font-size: 0.8rem; }
+
+/* ---------- form card ---------- */
+.st-key-form_card {
+  margin-top: 1.6rem;
+  padding: 1.35rem 1.35rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.82), rgba(9, 14, 26, 0.88));
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(18px);
+}
+
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  margin: 0 0 0.55rem;
+}
+.section-label .num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  color: #c4b5fd;
+  font-size: 0.66rem;
+  letter-spacing: 0;
+}
+.section-hint {
+  color: #64748b;
+  font-size: 0.79rem;
+  line-height: 1.5;
+  margin: 0.45rem 0 0;
+}
+
+/* ---------- inputs ---------- */
+div[data-testid="stTextArea"] textarea {
+  background: rgba(2, 6, 23, 0.68) !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  border-radius: 14px !important;
+  font-size: 0.92rem !important;
+  line-height: 1.55 !important;
+  padding: 0.8rem 0.9rem !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+div[data-testid="stTextArea"] textarea:hover {
+  border-color: rgba(148, 163, 184, 0.30) !important;
+}
+div[data-testid="stTextArea"] textarea:focus {
+  background: rgba(2, 6, 23, 0.88) !important;
+  border-color: rgba(139, 92, 246, 0.72) !important;
+  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.14) !important;
+}
+div[data-testid="stTextArea"] textarea::placeholder { color: #475569 !important; }
+div[data-testid="stTextArea"] label {
+  color: #cbd5e1 !important;
+  font-weight: 600 !important;
+  font-size: 0.84rem !important;
+}
+
+.st-key-schema_box textarea {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 0.80rem !important;
+  line-height: 1.6 !important;
+}
+.st-key-question_box textarea {
+  font-size: 1rem !important;
+}
+
+/* ---------- buttons ---------- */
+div[data-testid="stButton"] button {
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease,
+    border-color 0.15s ease;
+}
+div[data-testid="stButton"] button[kind="primary"],
+div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] {
+  background: linear-gradient(92deg, #7c3aed, #8b5cf6 45%, #06b6d4) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 10px 30px rgba(124, 58, 237, 0.32);
+}
+div[data-testid="stButton"] button[kind="primary"]:hover,
+div[data-testid="stButton"] button[data-testid="stBaseButton-primary"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 38px rgba(124, 58, 237, 0.45);
+}
+div[data-testid="stButton"] button[kind="primary"]:active,
+div[data-testid="stButton"] button[data-testid="stBaseButton-primary"]:active {
+  transform: translateY(0);
+}
+div[data-testid="stButton"] button:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+div[data-testid="stButton"] button[kind="secondary"],
+div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"] {
+  background: rgba(148, 163, 184, 0.07) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+}
+div[data-testid="stButton"] button[kind="secondary"]:hover,
+div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover {
+  background: rgba(148, 163, 184, 0.12) !important;
+  border-color: rgba(148, 163, 184, 0.30) !important;
+}
+
+/* ---------- example chips ---------- */
+.st-key-examples div[data-testid="stCaption"] {
+  color: #64748b !important;
+  font-size: 0.72rem !important;
+  margin-bottom: 0.35rem !important;
+}
+.st-key-examples div[data-testid="stButton"] button {
+  background: rgba(148, 163, 184, 0.06) !important;
+  border: 1px solid rgba(148, 163, 184, 0.14) !important;
+  color: #94a3b8 !important;
+  font-size: 0.76rem !important;
+  font-weight: 500 !important;
+  padding: 0.35rem 0.6rem !important;
+  min-height: 0 !important;
+  border-radius: 999px !important;
+}
+.st-key-examples div[data-testid="stButton"] button:hover {
+  color: #e2e8f0 !important;
+  border-color: rgba(139, 92, 246, 0.50) !important;
+  background: rgba(139, 92, 246, 0.10) !important;
+}
+
+/* ---------- result card ---------- */
+.st-key-result_card {
+  margin-top: 1.25rem;
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.78), rgba(9, 14, 26, 0.86));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(16px);
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.2rem;
+}
+.result-head .section-label { margin: 0; }
+.result-status {
+  font-size: 0.70rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+}
+.result-status.ok {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.10);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+}
+.result-status.warn {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.10);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.result-sub {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin: 0.95rem 0 0.4rem;
+}
+
+div[data-testid="stCode"] {
+  border: 1px solid rgba(148, 163, 184, 0.14) !important;
+  border-radius: 16px !important;
+  background: rgba(2, 6, 23, 0.78) !important;
+  overflow: hidden;
+}
+div[data-testid="stCode"] pre { background: transparent !important; }
+div[data-testid="stCode"] code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 0.86rem !important;
+}
+
+div[data-testid="stAlert"] {
+  border-radius: 14px !important;
+}
+div[data-testid="stDataFrame"] {
+  border: 1px solid rgba(148, 163, 184, 0.14) !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+}
+/* Hide Streamlit's built-in table toolbar (including "Download as CSV"). */
+div[data-testid="stDataFrame"] div[data-testid="stElementToolbar"] {
+  display: none !important;
+}
+div[data-testid="stSpinner"] { color: #a78bfa; }
+
+/* ---------- misc ---------- */
+.empty-hint {
+  margin-top: 1.2rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.9rem;
+  padding: 1.1rem;
+  border: 1px dashed rgba(148, 163, 184, 0.18);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.35);
+}
+.app-footer {
+  margin-top: 2.2rem;
+  text-align: center;
+  color: #475569;
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+}
+.app-footer .sep { color: #334155; margin: 0 0.5rem; }
+
+@media (max-width: 768px) {
+  .block-container { padding: 1.2rem 0.8rem 2rem; }
+  .hero h1 { font-size: 2.1rem; }
+  .hero p { font-size: 0.95rem; }
+  .st-key-form_card { padding: 1rem; }
+}
 </style>
 """
 
 
-def _render_header() -> None:
+def _render_header(ready: bool) -> None:
+    badge_class = "" if ready else " off"
+    status = "Local model ready" if ready else "Model unavailable"
     st.markdown(
-        """
+        f"""
         <div class="hero">
-          <h1>Text to SQL</h1>
-          <p>Ask a question about your data in plain English. The generated
-          query is validated, then run on a read-only in-memory sandbox.</p>
+          <div class="hero-badge{badge_class}"><span class="dot"></span>{status} · no API keys</div>
+          <div class="hero-icon">🗄️</div>
+          <h1>Ask your data.<br><span class="grad">Get SQL.</span></h1>
+          <p>Describe what you need in plain English. The query is validated
+          against your schema and run in a read-only sandbox — nothing leaves
+          your machine.</p>
+          <div class="pipeline">
+            <span class="step">Schema</span><span class="arrow">→</span>
+            <span class="step">Question</span><span class="arrow">→</span>
+            <span class="step">SQL</span><span class="arrow">→</span>
+            <span class="step">Result</span>
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -154,12 +517,29 @@ def _clear() -> None:
     st.session_state["question"] = ""
 
 
+def _set_question(text: str) -> None:
+    st.session_state["question"] = text
+    st.session_state.pop("last_result", None)
+
+
 def _render_result(result: AskResult) -> None:
+    status_class = "ok" if result.ok else "warn"
+    status_label = "Success" if result.ok else "Review"
+    st.markdown(
+        f"""
+        <div class="result-head">
+          <div class="section-label"><span class="num">03</span> Output</div>
+          <span class="result-status {status_class}">{status_label}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     if result.error and (result.verdict is None or result.verdict.ok):
         st.error(result.error)
 
     if result.sql:
-        st.markdown("#### SQL query")
+        st.markdown('<div class="result-sub">SQL query</div>', unsafe_allow_html=True)
         st.code(result.sql, language="sql")
 
     verdict = result.verdict
@@ -177,18 +557,11 @@ def _render_result(result: AskResult) -> None:
     if result.execution is not None:
         execution = result.execution
         frame = pd.DataFrame(execution.rows, columns=execution.columns)
-        st.markdown("#### Result")
+        st.markdown('<div class="result-sub">Result</div>', unsafe_allow_html=True)
         if frame.empty:
             st.info("The query ran successfully and returned no rows.")
         else:
             st.dataframe(frame, hide_index=True, use_container_width=True)
-            st.download_button(
-                "Download CSV",
-                frame.to_csv(index=False).encode("utf-8"),
-                file_name="query_result.csv",
-                mime="text/csv",
-                key="download_result",
-            )
         caption = f"{execution.row_count} row(s)"
         if execution.truncated:
             caption += f" · truncated at {execution.row_cap}"
@@ -218,60 +591,105 @@ def main() -> None:
     except Exception as exc:  # surfaced without exposing deployment details
         model_error = str(exc)
 
-    _render_header()
+    _render_header(ready=model is not None)
 
     if model_error:
         st.warning("The SQL model is not available right now. Please try again later.")
 
-    with st.expander("Database schema", expanded=True):
-        schema = st.text_area(
-            "Schema (CREATE TABLE statements)",
-            value=DEFAULT_SCHEMA,
-            height=220,
-            key="schema",
-            help="Only tables and columns in this schema can be queried.",
-            label_visibility="collapsed",
-        )
+    with st.container(key="form_card"):
+        left, right = st.columns([1.05, 1], gap="large")
 
-    question = st.text_area(
-        "Question",
-        key="question",
-        height=100,
-        placeholder="e.g. Which department has the highest average salary?",
-    )
-
-    action_columns = st.columns([1.4, 1, 3])
-    generate = action_columns[0].button(
-        "Generate SQL",
-        type="primary",
-        disabled=model is None or not question.strip(),
-        use_container_width=True,
-    )
-    action_columns[1].button(
-        "Clear",
-        use_container_width=True,
-        on_click=_clear,
-    )
-
-    if generate and question.strip():
-        with st.spinner("Generating and validating SQL..."):
-            result = ask(
-                question,
-                schema,
-                model=model,
-                config=_generation_config(),
-                auto_retry=True,
-                timeout_seconds=2.0,
-                row_cap=100,
+        with left:
+            st.markdown(
+                '<div class="section-label"><span class="num">01</span> Schema</div>',
+                unsafe_allow_html=True,
             )
-        st.session_state["last_result"] = result
+            with st.container(key="schema_box"):
+                schema = st.text_area(
+                    "Schema (CREATE TABLE statements)",
+                    value=DEFAULT_SCHEMA,
+                    height=248,
+                    key="schema",
+                    label_visibility="collapsed",
+                )
+            st.markdown(
+                '<div class="section-hint">Only tables and columns in this schema can be queried.</div>',
+                unsafe_allow_html=True,
+            )
+
+        with right:
+            st.markdown(
+                '<div class="section-label"><span class="num">02</span> Question</div>',
+                unsafe_allow_html=True,
+            )
+            with st.container(key="question_box"):
+                question = st.text_area(
+                    "Question",
+                    key="question",
+                    height=132,
+                    placeholder="e.g. Which department has the highest average salary?",
+                    label_visibility="collapsed",
+                )
+            st.markdown(
+                '<div class="section-hint">Ask in plain English. The result is generated locally.</div>',
+                unsafe_allow_html=True,
+            )
+
+            with st.container(key="examples"):
+                st.caption("Try an example")
+                example_columns = st.columns(len(EXAMPLE_QUESTIONS))
+                for column, (label, text) in zip(example_columns, EXAMPLE_QUESTIONS):
+                    with column:
+                        st.button(
+                            label,
+                            key=f"example_{label.lower().replace(' ', '_')}",
+                            on_click=_set_question,
+                            args=(text,),
+                            use_container_width=True,
+                        )
+
+            action_columns = st.columns([1.5, 1])
+            generate = action_columns[0].button(
+                "Generate SQL",
+                type="primary",
+                disabled=model is None or not question.strip(),
+                use_container_width=True,
+            )
+            action_columns[1].button(
+                "Clear",
+                use_container_width=True,
+                on_click=_clear,
+            )
+
+        if generate and question.strip():
+            with st.spinner("Generating and validating SQL..."):
+                result = ask(
+                    question,
+                    schema,
+                    model=model,
+                    config=_generation_config(),
+                    auto_retry=True,
+                    timeout_seconds=2.0,
+                    row_cap=100,
+                )
+            st.session_state["last_result"] = result
 
     result = st.session_state.get("last_result")
     if isinstance(result, AskResult):
-        st.divider()
-        _render_result(result)
+        with st.container(key="result_card"):
+            _render_result(result)
     elif not question.strip():
-        st.info("Type a question above, then click **Generate SQL**.")
+        st.markdown(
+            '<div class="empty-hint">Type a question above, then click <b>Generate SQL</b>.</div>',
+            unsafe_allow_html=True,
+        )
+
+    st.markdown(
+        '<div class="app-footer">Runs locally <span class="sep">·</span> '
+        "SQL validated before execution <span class=\"sep\">·</span> "
+        "Read-only sandbox</div>",
+        unsafe_allow_html=True,
+    )
 
 
 if __name__ == "__main__":
