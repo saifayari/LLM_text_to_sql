@@ -33,6 +33,9 @@ N_THREADS = int(os.environ["N_THREADS"]) if os.environ.get("N_THREADS") else Non
 N_GPU_LAYERS = int(os.environ.get("N_GPU_LAYERS", "0"))
 MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "256"))
 TEMPERATURE = float(os.environ.get("TEMPERATURE", "0.0"))
+DEMO_ROWS_PER_TABLE = int(os.environ.get("DEMO_ROWS_PER_TABLE", "6000"))
+DEMO_ROW_CAP = int(os.environ.get("DEMO_ROW_CAP", "1000"))
+DEMO_TIMEOUT_SECONDS = float(os.environ.get("DEMO_TIMEOUT_SECONDS", "5.0"))
 MODEL_FILE = os.environ.get("MODEL_FILE", "qwen2.5-coder-1.5b-sql-q4_k_m.gguf")
 MODEL_REPO = os.environ.get("MODEL_REPO", "").strip()
 MODEL_CACHE_DIR = Path(os.environ.get("MODEL_CACHE_DIR", str(ROOT / ".cache" / "models")))
@@ -615,7 +618,9 @@ def main() -> None:
                     label_visibility="collapsed",
                 )
             st.markdown(
-                '<div class="section-hint">Only tables and columns in this schema can be queried.</div>',
+                f'<div class="section-hint">Only tables and columns in this schema can be queried. '
+                f'The sandbox generates {DEMO_ROWS_PER_TABLE:,} rows per table; results are capped at '
+                f'{DEMO_ROW_CAP:,}.</div>',
                 unsafe_allow_html=True,
             )
 
@@ -671,8 +676,9 @@ def main() -> None:
                     model=model,
                     config=_generation_config(),
                     auto_retry=True,
-                    timeout_seconds=2.0,
-                    row_cap=100,
+                    timeout_seconds=DEMO_TIMEOUT_SECONDS,
+                    row_cap=DEMO_ROW_CAP,
+                    rows_per_table=DEMO_ROWS_PER_TABLE,
                 )
             st.session_state["last_result"] = result
 

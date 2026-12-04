@@ -550,8 +550,9 @@ those live in this README and in `report/report.md`.
 
 The prefilled schema is a small two-table example. Rows are **not files**:
 `data.fake_db.build_database` builds a deterministic in-memory SQLite database
-from the pasted DDL. Row values are synthetic. The UI never seeds the sandbox
-with model output (no `hint_sql` is passed from the page).
+from the pasted DDL. Row values are synthetic. By default the app generates
+6,000 rows per table and caps displayed results at 1,000. The UI never seeds
+the sandbox with model output (no `hint_sql` is passed from the page).
 
 Every generated query still goes through:
 
