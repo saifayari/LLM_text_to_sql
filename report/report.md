@@ -616,7 +616,7 @@ python eval\evaluate.py --config config\train.yaml `
   --max-examples 300 --max-new-tokens 256 --seed 42
 
 # Tests and lint
-python -m pytest -q        # 196 passed at the time of writing
+python -m pytest -q        # 201 passed at the time of writing
 ruff check .               # config in ruff.toml
 
 # Application
