@@ -538,8 +538,11 @@ A single, intentionally minimal page:
    prefilled).
 2. **Question** - ask in plain English.
 3. **Generate SQL** - the model generates one query, the guardrails validate it,
-   and the read-only sandbox executes it. The page shows the SQL, the verdict,
-   the result table and a CSV download.
+   and the read-only sandbox executes it. The page shows the SQL, the validation
+   verdict, the result table and a row count.
+
+Example chips run immediately. **Reset** restores the sample schema; **Clear**
+removes the question and result.
 
 Retries are automatic (up to 2 after the first attempt) and a successful result
 is kept in the session so it survives Streamlit reruns. The UI deliberately

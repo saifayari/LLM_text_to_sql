@@ -55,8 +55,8 @@ CREATE TABLE suppliers (
 );"""
 
 EXAMPLE_QUESTIONS = (
-    ("PC inventory", "Show all the PC data."),
-    ("Inventory value", "What is the total inventory value for each item?"),
+    ("PC data", "Show all the PC data."),
+    ("Item value", "What is the total inventory value for each item?"),
     ("Top supplier", "Which supplier has the highest total inventory value?"),
 )
 
@@ -153,12 +153,12 @@ footer { visibility: hidden; }
 
 .block-container {
   max-width: 1080px;
-  padding-top: 2.2rem;
+  padding-top: 1.4rem;
   padding-bottom: 3rem;
 }
 
 /* ---------- hero ---------- */
-.hero { text-align: center; padding: 0.6rem 0 0.2rem; }
+.hero { text-align: center; padding: 0.2rem 0 0.1rem; }
 
 .hero-badge {
   display: inline-flex;
@@ -192,14 +192,14 @@ footer { visibility: hidden; }
 }
 
 .hero-icon {
-  width: 64px;
-  height: 64px;
-  margin: 1.35rem auto 1.1rem;
+  width: 52px;
+  height: 52px;
+  margin: 0.85rem auto 0.7rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
-  border-radius: 20px;
+  font-size: 23px;
+  border-radius: 16px;
   background: linear-gradient(145deg, rgba(139, 92, 246, 0.22), rgba(34, 211, 238, 0.10));
   border: 1px solid rgba(148, 163, 184, 0.20);
   box-shadow: 0 12px 40px rgba(124, 58, 237, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -208,10 +208,10 @@ footer { visibility: hidden; }
 .hero h1 {
   margin: 0;
   color: #f8fafc;
-  font-size: clamp(2.2rem, 5.5vw, 3.6rem);
+  font-size: clamp(1.95rem, 4.4vw, 2.9rem);
   font-weight: 800;
   letter-spacing: -0.045em;
-  line-height: 1.02;
+  line-height: 1.06;
 }
 .hero h1 .grad {
   background: linear-gradient(92deg, #c4b5fd 0%, #8b5cf6 35%, #22d3ee 100%);
@@ -220,35 +220,16 @@ footer { visibility: hidden; }
   color: transparent;
 }
 .hero p {
-  max-width: 660px;
-  margin: 1rem auto 0;
+  max-width: 620px;
+  margin: 0.8rem auto 0;
   color: var(--muted);
-  font-size: 1.02rem;
-  line-height: 1.7;
+  font-size: 0.98rem;
+  line-height: 1.6;
 }
-
-.pipeline {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  margin: 1.25rem auto 0;
-}
-.pipeline .step {
-  padding: 0.3rem 0.62rem;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: rgba(148, 163, 184, 0.06);
-  color: #cbd5e1;
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-.pipeline .arrow { color: #475569; font-size: 0.8rem; }
 
 /* ---------- form card ---------- */
 .st-key-form_card {
-  margin-top: 1.6rem;
+  margin-top: 1.2rem;
   padding: 1.35rem 1.35rem 1.2rem;
   border: 1px solid var(--line);
   border-radius: 24px;
@@ -286,6 +267,14 @@ footer { visibility: hidden; }
   font-size: 0.79rem;
   line-height: 1.5;
   margin: 0.45rem 0 0;
+}
+
+.st-key-reset_schema button {
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 0.55rem !important;
+  border-radius: 8px !important;
+  font-size: 0.72rem !important;
 }
 
 /* ---------- inputs ---------- */
@@ -366,7 +355,7 @@ div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover {
 /* ---------- example chips ---------- */
 .st-key-examples div[data-testid="stCaption"] {
   color: #64748b !important;
-  font-size: 0.72rem !important;
+  font-size: 0.70rem !important;
   margin-bottom: 0.35rem !important;
 }
 .st-key-examples div[data-testid="stButton"] button {
@@ -378,6 +367,9 @@ div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover {
   padding: 0.35rem 0.6rem !important;
   min-height: 0 !important;
   border-radius: 999px !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .st-key-examples div[data-testid="stButton"] button:hover {
   color: #e2e8f0 !important;
@@ -421,6 +413,25 @@ div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover {
   color: #fde68a;
   background: rgba(245, 158, 11, 0.10);
   border: 1px solid rgba(245, 158, 11, 0.25);
+}
+.result-status.err {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.10);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+}
+
+.validation-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.20);
+  font-size: 0.76rem;
+  font-weight: 600;
 }
 
 .result-sub {
@@ -479,10 +490,15 @@ div[data-testid="stSpinner"] { color: #a78bfa; }
 .app-footer .sep { color: #334155; margin: 0 0.5rem; }
 
 @media (max-width: 768px) {
-  .block-container { padding: 1.2rem 0.8rem 2rem; }
-  .hero h1 { font-size: 2.1rem; }
-  .hero p { font-size: 0.95rem; }
-  .st-key-form_card { padding: 1rem; }
+  .block-container { padding: 1rem 0.75rem 2rem; }
+  .hero h1 { font-size: 2rem; }
+  .hero p { font-size: 0.94rem; }
+  .hero-icon { width: 44px; height: 44px; margin: 0.7rem auto 0.6rem; font-size: 20px; }
+  .st-key-form_card, .st-key-result_card { padding: 1rem; border-radius: 18px; }
+  .st-key-examples div[data-testid="stButton"] button {
+    font-size: 0.72rem !important;
+    padding: 0.3rem 0.45rem !important;
+  }
 }
 </style>
 """
@@ -496,16 +512,10 @@ def _render_header(ready: bool) -> None:
         <div class="hero">
           <div class="hero-badge{badge_class}"><span class="dot"></span>{status} · no API keys</div>
           <div class="hero-icon">🗄️</div>
-          <h1>Ask your data.<br><span class="grad">Get SQL.</span></h1>
+          <h1>Ask your data. <span class="grad">Get SQL.</span></h1>
           <p>Describe what you need in plain English. The query is validated
           against your schema and run in a read-only sandbox — nothing leaves
           your machine.</p>
-          <div class="pipeline">
-            <span class="step">Schema</span><span class="arrow">→</span>
-            <span class="step">Question</span><span class="arrow">→</span>
-            <span class="step">SQL</span><span class="arrow">→</span>
-            <span class="step">Result</span>
-          </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -519,17 +529,29 @@ def _render_header(ready: bool) -> None:
 
 def _clear() -> None:
     st.session_state.pop("last_result", None)
+    st.session_state.pop("auto_generate", None)
     st.session_state["question"] = ""
 
 
 def _set_question(text: str) -> None:
     st.session_state["question"] = text
+    st.session_state["auto_generate"] = True
+    st.session_state.pop("last_result", None)
+
+
+def _reset_schema() -> None:
+    st.session_state["schema"] = DEFAULT_SCHEMA
+    st.session_state.pop("auto_generate", None)
     st.session_state.pop("last_result", None)
 
 
 def _render_result(result: AskResult) -> None:
-    status_class = "ok" if result.ok else "warn"
-    status_label = "Success" if result.ok else "Review"
+    if result.ok:
+        status_class, status_label = "ok", "Success"
+    elif result.verdict is not None and result.verdict.reason == UNANSWERABLE:
+        status_class, status_label = "warn", "Unanswerable"
+    else:
+        status_class, status_label = "err", "Error"
     st.markdown(
         f"""
         <div class="result-head">
@@ -550,7 +572,10 @@ def _render_result(result: AskResult) -> None:
     verdict = result.verdict
     if verdict is not None:
         if verdict.ok:
-            st.success("The query is safe and matches the schema.")
+            st.markdown(
+                '<div class="validation-ok">✓ Validated against schema</div>',
+                unsafe_allow_html=True,
+            )
         elif verdict.reason == UNANSWERABLE:
             st.warning("This question cannot be answered from the provided schema.")
         else:
@@ -566,7 +591,13 @@ def _render_result(result: AskResult) -> None:
         if frame.empty:
             st.info("The query ran successfully and returned no rows.")
         else:
-            st.dataframe(frame, hide_index=True, use_container_width=True)
+            table_height = 420 if len(frame) > 12 else None
+            st.dataframe(
+                frame,
+                hide_index=True,
+                use_container_width=True,
+                height=table_height,
+            )
         caption = f"{execution.row_count} row(s)"
         if execution.truncated:
             caption += f" · truncated at {execution.row_cap}"
@@ -605,10 +636,20 @@ def main() -> None:
         left, right = st.columns([1.05, 1], gap="large")
 
         with left:
-            st.markdown(
-                '<div class="section-label"><span class="num">01</span> Schema</div>',
-                unsafe_allow_html=True,
-            )
+            schema_header = st.columns([1, 0.22], gap="small")
+            with schema_header[0]:
+                st.markdown(
+                    '<div class="section-label"><span class="num">01</span> Schema</div>',
+                    unsafe_allow_html=True,
+                )
+            with schema_header[1]:
+                st.button(
+                    "Reset",
+                    key="reset_schema",
+                    on_click=_reset_schema,
+                    help="Restore the sample schema",
+                    use_container_width=True,
+                )
             with st.container(key="schema_box"):
                 schema = st.text_area(
                     "Schema (CREATE TABLE statements)",
@@ -619,7 +660,7 @@ def main() -> None:
                 )
             st.markdown(
                 f'<div class="section-hint">Only tables and columns in this schema can be queried. '
-                f'The sandbox generates {DEMO_ROWS_PER_TABLE:,} rows per table; results are capped at '
+                f'Sandbox: {DEMO_ROWS_PER_TABLE:,} rows/table · results capped at '
                 f'{DEMO_ROW_CAP:,}.</div>',
                 unsafe_allow_html=True,
             )
@@ -638,12 +679,12 @@ def main() -> None:
                     label_visibility="collapsed",
                 )
             st.markdown(
-                '<div class="section-hint">Ask in plain English. The result is generated locally.</div>',
+                '<div class="section-hint">Ask in plain English. Generation and execution stay local.</div>',
                 unsafe_allow_html=True,
             )
 
             with st.container(key="examples"):
-                st.caption("Try an example")
+                st.caption("Try an example · one click runs it")
                 example_columns = st.columns(len(EXAMPLE_QUESTIONS))
                 for column, (label, text) in zip(example_columns, EXAMPLE_QUESTIONS):
                     with column:
@@ -652,10 +693,11 @@ def main() -> None:
                             key=f"example_{label.lower().replace(' ', '_')}",
                             on_click=_set_question,
                             args=(text,),
+                            help=text,
                             use_container_width=True,
                         )
 
-            action_columns = st.columns([1.5, 1])
+            action_columns = st.columns([2, 1])
             generate = action_columns[0].button(
                 "Generate SQL",
                 type="primary",
@@ -666,9 +708,11 @@ def main() -> None:
                 "Clear",
                 use_container_width=True,
                 on_click=_clear,
+                help="Clear the question and result",
             )
 
-        if generate and question.strip():
+        auto_generate = st.session_state.pop("auto_generate", False)
+        if (generate or auto_generate) and question.strip() and model is not None:
             with st.spinner("Generating and validating SQL..."):
                 result = ask(
                     question,

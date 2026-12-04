@@ -457,7 +457,7 @@ The application is deliberately minimal:
 2. type a natural-language question;
 3. click **Generate SQL**.
 
-It returns the SQL, the guardrail verdict, the result table and a CSV download.
+It returns the SQL, the guardrail verdict, the result table and a row count.
 The page does **not** display the model name, prompt mode, fine-tuning details
 or evaluation metrics; those belong to the report and the README.
 
