@@ -49,12 +49,11 @@ Of the 170 execution failures:
 
 - **119** produced valid SQL but the wrong result (semantic/schema-linking
   errors: wrong aggregation, join, filter, or table).
+- **21** produced valid SQL with a case-only string-literal mismatch (for
+  example `"Ašanja"` vs `"ašanja"`), so the filter returned no rows.
 - **21** produced invalid SQL.
 - **9** had a gold query that could not execute (dataset defects such as
   missing columns or unparseable DDL).
-- **21** had identical gold and predicted SQL but still failed the result
-  comparison; this is consistent with order-sensitive/no-`ORDER BY` evaluation
-  noise rather than a model error.
 
 A further **141** predictions were execution-correct but not string-identical
 to the gold SQL (semantically equivalent queries).
