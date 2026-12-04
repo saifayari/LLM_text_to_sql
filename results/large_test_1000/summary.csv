@@ -1,0 +1,2 @@
+config,model,mode,agent,model_kind,n,gold_executable,execution_accuracy,execution_accuracy_on_gold_executable,exact_match,valid_sql_rate,hallucinated_identifier_rate,unanswerable_rate,mean_latency_ms,median_latency_ms,retries_mean,error_rate
+fine_tuned_zero_shot,out\gguf\qwen2.5-coder-1.5b-sql-q4_k_m.gguf,finetuned,False,auto,1000,991,0.83,0.8375378405650857,0.71,0.976,0.017,0.0,2845.833403800556,2506.1193000292405,0.0,0.009

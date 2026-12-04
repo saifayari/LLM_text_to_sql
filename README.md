@@ -475,6 +475,13 @@ rate rather than as a real-database benchmark.
 same-CPU FP16-vs-Q4_K_M benchmark (50 examples) is in
 `results/quantization_benchmark.*`.
 
+A larger disjoint held-out check (1,000 examples from the same dataset, not a
+new benchmark) is in `results/large_test_1000/`: **83.0%** execution accuracy
+(**83.8%** on the 991 gold-executable examples), **71.0%** exact match,
+**97.6%** valid SQL and **1.7%** hallucinated identifiers. This is consistent
+with the 300-example Q4 result on execution accuracy; exact match is about 4.7
+points lower on the larger split.
+
 **Not yet run (TODO, not invented):** `base_few_shot` (B), `base_cot` (C),
 `fine_tuned_agent` (E), `fine_tuned_0_5b` (F), perplexity, local LLM-as-a-judge,
 error taxonomy, 20 ambiguous questions, French test, and the dataset-bias
