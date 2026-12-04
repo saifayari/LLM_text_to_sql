@@ -22,6 +22,7 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from typing import Any
 
 import sqlglot
@@ -174,12 +175,9 @@ def _parse_table_foreign_key(
     return child_columns[0], parent_table, parent_column
 
 
-def parse_create_statements(create_sql: str) -> list[TableSpec]:
-    """Parse one or more ``CREATE TABLE`` statements into :class:`TableSpec` objects.
-
-    Raises:
-        FakeDBError: On empty input, parse errors or when no table is found.
-    """
+@lru_cache(maxsize=128)
+def _parse_create_statements_cached(create_sql: str) -> tuple[TableSpec, ...]:
+    """Cached parser. Callers must treat the returned specs as read-only."""
     if not create_sql or not create_sql.strip():
         raise FakeDBError("schema is empty")
 
@@ -243,7 +241,16 @@ def parse_create_statements(create_sql: str) -> list[TableSpec]:
     if not specs:
         raise FakeDBError("no CREATE TABLE statement found")
 
-    return _resolve_references(specs)
+    return tuple(_resolve_references(specs))
+
+
+def parse_create_statements(create_sql: str) -> list[TableSpec]:
+    """Parse one or more ``CREATE TABLE`` statements into :class:`TableSpec` objects.
+
+    Raises:
+        FakeDBError: On empty input, parse errors or when no table is found.
+    """
+    return list(_parse_create_statements_cached(create_sql))
 
 
 def _resolve_references(specs: Sequence[TableSpec]) -> list[TableSpec]:
@@ -527,6 +534,26 @@ def _collect_hints(tree: exp.Expression, hints: dict[str, list[Any]]) -> None:
             _add_hint(hints, node.this, values)
 
 
+@lru_cache(maxsize=128)
+def _extract_column_hints_cached(
+    statements: tuple[str, ...],
+) -> tuple[tuple[str, tuple[Any, ...]], ...]:
+    """Cached, immutable form of :func:`extract_column_hints`."""
+    hints: dict[str, list[Any]] = {}
+    for sql in statements:
+        if not sql or not str(sql).strip():
+            continue
+        for dialect in ("sqlite", "mysql"):
+            try:
+                tree = sqlglot.parse_one(str(sql), read=dialect)
+            except Exception:
+                continue
+            if tree is None:
+                continue
+            _collect_hints(tree, hints)
+    return tuple((name, tuple(values)) for name, values in hints.items())
+
+
 def extract_column_hints(sqls: str | Sequence[str] | None) -> dict[str, list[Any]]:
     """Extract ``{column_name: [literal values]}`` from one or more SQL strings.
 
@@ -541,27 +568,10 @@ def extract_column_hints(sqls: str | Sequence[str] | None) -> dict[str, list[Any
     if sqls is None:
         return {}
     if isinstance(sqls, str):
-        statements = [sqls]
+        statements = (sqls,)
     else:
-        statements = list(sqls)
-
-    hints: dict[str, list[Any]] = {}
-    for sql in statements:
-        if not sql or not str(sql).strip():
-            continue
-        parsed_any = False
-        for dialect in ("sqlite", "mysql"):
-            try:
-                tree = sqlglot.parse_one(str(sql), read=dialect)
-            except Exception:
-                continue
-            if tree is None:
-                continue
-            _collect_hints(tree, hints)
-            parsed_any = True
-        if not parsed_any:
-            continue
-    return hints
+        statements = tuple(str(sql) for sql in sqls)
+    return {name: list(values) for name, values in _extract_column_hints_cached(statements)}
 
 
 def _coerce_hint(value: Any, kind: str) -> Any:

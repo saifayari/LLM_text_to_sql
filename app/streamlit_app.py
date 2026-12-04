@@ -129,14 +129,33 @@ def _generation_config() -> GenerationConfig:
 
 
 @st.cache_resource(show_spinner=False)
-def _load_semantic_metadata() -> SemanticMetadata | None:
-    """Load optional JSON metadata; a missing or invalid file is non-fatal."""
-    if not SEMANTIC_METADATA_PATH.is_file():
+def _load_semantic_metadata_cached(
+    path: str,
+    mtime_ns: int,
+    size: int,
+) -> SemanticMetadata | None:
+    """Load metadata for one on-disk version; a bad file is non-fatal."""
+    del mtime_ns, size  # cache-key inputs only
+    metadata_path = Path(path)
+    if not metadata_path.is_file():
         return None
     try:
-        return load_metadata(SEMANTIC_METADATA_PATH)
+        return load_metadata(metadata_path)
     except Exception:
         return None
+
+
+def _load_semantic_metadata() -> SemanticMetadata | None:
+    """Load metadata, refreshing automatically when the JSON file changes."""
+    try:
+        stat = SEMANTIC_METADATA_PATH.stat()
+    except OSError:
+        return None
+    return _load_semantic_metadata_cached(
+        str(SEMANTIC_METADATA_PATH),
+        stat.st_mtime_ns,
+        stat.st_size,
+    )
 
 
 def _metadata_for_schema(
@@ -709,6 +728,7 @@ def _render_metadata_explorer(
 
         st.caption(
             f"{len(metadata.tables)} table(s) · "
+            f"{len(metadata.relationships)} relationship(s) · "
             f"{len(metadata.business_definitions)} definition(s) · "
             f"{len(metadata.ambiguities)} ambiguity rule(s)"
         )
@@ -722,6 +742,16 @@ def _render_metadata_explorer(
                 detail = column.description or column.business_meaning
                 suffix = f" — {detail}" if detail else ""
                 st.caption(f"`{column.name}`{suffix}")
+
+        if metadata.relationships:
+            st.markdown("**Relationships**")
+            for relationship in metadata.relationships:
+                condition = relationship.join_condition or (
+                    f"{relationship.from_table}.{relationship.from_column} = "
+                    f"{relationship.to_table}.{relationship.to_column}"
+                )
+                description = f" — {relationship.description}" if relationship.description else ""
+                st.caption(f"`{condition}`{description}")
 
         if metadata.business_definitions:
             st.markdown("**Business definitions**")

@@ -253,6 +253,7 @@ def ask(
     linked_schema: LinkedSchema | None = None
     semantic_context = ""
     semantic_warnings: list[str] = []
+    selected_definitions: list[str] = []
     prompt_schema = schema
 
     def finish(result: AskResult) -> AskResult:
@@ -343,11 +344,18 @@ def ask(
                 )
             )
 
+        selected_definitions = [
+            request.resolved_option.resolved_definition.name
+            for request in clarification_result.requests
+            if request.resolved_option is not None
+            and request.resolved_option.resolved_definition is not None
+        ]
         linked_schema = link_schema(
             question,
             schema,
             metadata,
             config=linker_config,
+            required_definitions=tuple(dict.fromkeys(selected_definitions)),
         )
         semantic_context = build_semantic_context(linked_schema, metadata)
         clarification_contexts = [

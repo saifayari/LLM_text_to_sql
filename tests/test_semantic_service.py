@@ -105,7 +105,12 @@ def test_ask_resolves_clarification_and_adds_context() -> None:
     assert seen["extra_context"] is not None
     assert "Clarification:" in seen["extra_context"]
     assert "Selected interpretation: Highest total inventory value" in seen["extra_context"]
+    assert "supplier_inventory_value" in seen["extra_context"]
+    assert "inv_detail" in (seen["schema"] or "")
     assert "suppliers" in (seen["schema"] or "")
+    assert result.linked_schema is not None
+    assert {"inv_detail", "suppliers"}.issubset(set(result.linked_schema.tables))
+    assert any("supplier_inventory_value" in warning for warning in result.semantic_warnings)
 
 
 def test_ask_uses_linked_schema_for_prompt_and_full_schema_for_safety() -> None:

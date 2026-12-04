@@ -227,12 +227,11 @@ def parse_sql_output(text: str, mode: PromptMode = "zero_shot") -> str:
 
     candidate = _LABEL_RE.sub("", candidate).strip()
 
-    if re.search(r"\bUNANSWERABLE\b", candidate, re.IGNORECASE):
-        return UNANSWERABLE
-
     match = _SELECT_RE.search(candidate)
     if match:
         candidate = candidate[match.start() :].strip()
+    elif re.search(r"\bUNANSWERABLE\b", candidate, re.IGNORECASE):
+        return UNANSWERABLE
 
     # Remove a trailing semicolon and anything after the first statement.
     # sqlglot is used for a robust first-statement extraction; if it fails we

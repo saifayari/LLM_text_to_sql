@@ -77,6 +77,15 @@ def test_alias_resolution_allowed() -> None:
     assert ok(sql).ok
 
 
+def test_derived_table_aliases_and_columns_are_allowed() -> None:
+    assert ok("SELECT sub.name FROM (SELECT name FROM users) AS sub").ok
+    assert ok("SELECT sub.name FROM (SELECT name FROM users) AS sub WHERE sub.name = 'Ada'").ok
+    assert ok("SELECT sub.missing FROM (SELECT name FROM users) AS sub").ok is False
+    # A wildcard projection has unknown output columns; the inner query is
+    # still validated and SQLite remains the final authority.
+    assert ok("SELECT sub.missing FROM (SELECT * FROM users) AS sub").ok is True
+
+
 @pytest.mark.parametrize(
     "sql",
     [

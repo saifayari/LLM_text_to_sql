@@ -116,6 +116,11 @@ def test_unanswerable_preserved() -> None:
     assert parse_sql_output(f"The schema cannot answer. {UNANSWERABLE}") == UNANSWERABLE
 
 
+def test_unanswerable_inside_sql_string_is_not_a_sentinel() -> None:
+    sql = "SELECT name FROM users WHERE name = 'UNANSWERABLE'"
+    assert parse_sql_output(sql) == sql
+
+
 def test_empty_output() -> None:
     assert parse_sql_output("") == ""
     assert parse_sql_output("   ") == ""

@@ -127,6 +127,27 @@ def test_supplier_question_keeps_join_table_and_relationship(demo_metadata) -> N
     assert "suppliers" in linked.ddl
 
 
+def test_required_definition_adds_clarification_join_tables(demo_metadata) -> None:
+    linked = link_schema(
+        "Which is the best supplier?",
+        DEMO_SCHEMA,
+        demo_metadata,
+        required_definitions=("supplier_inventory_value",),
+    )
+
+    assert not linked.fallback
+    assert {"inv_detail", "suppliers"}.issubset(set(linked.tables))
+    assert "supplier_inventory_value" in linked.matched_definitions
+    assert "supplier_id" in linked.matched_columns["inv_detail"]
+    assert any(
+        relationship.from_table == "inv_detail"
+        and relationship.from_column == "supplier_id"
+        and relationship.to_table == "suppliers"
+        and relationship.to_column == "id"
+        for relationship in linked.relationships
+    )
+
+
 def test_metadata_is_optional_for_name_linking() -> None:
     linked = link_schema("Show supplier names", DEMO_SCHEMA, None)
 

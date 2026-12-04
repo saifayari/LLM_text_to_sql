@@ -618,8 +618,21 @@ class SchemaLinker:
         self.metadata = metadata or empty_metadata()
         self.config = config or LinkerConfig()
 
-    def link(self, question: str, schema: str) -> LinkedSchema:
-        """Return a prompt subset, or a safe full-schema fallback."""
+    def link(
+        self,
+        question: str,
+        schema: str,
+        *,
+        required_definitions: tuple[str, ...] = (),
+    ) -> LinkedSchema:
+        """Return a prompt subset, or a safe full-schema fallback.
+
+        ``required_definitions`` lets the caller force business definitions
+        selected through clarification into the linked prompt subset. This is
+        important because the original question may mention only one side of a
+        relationship (for example "best supplier") while the selected
+        interpretation needs both tables (supplier inventory value).
+        """
         question = (question or "").strip()
         schema = (schema or "").strip()
 
@@ -737,6 +750,14 @@ class SchemaLinker:
                 definition = self.metadata.business_definition(term.definition)
                 if definition is not None:
                     add_definition(definition, amount)
+
+        # A clarification selection is an explicit user decision. Its business
+        # definition must contribute the tables/columns needed to answer it,
+        # even when the original question only matched one side of a join.
+        for definition_name in required_definitions:
+            definition = self.metadata.business_definition(definition_name)
+            if definition is not None:
+                add_definition(definition, _DEFINITION_WEIGHT)
 
         if not table_scores:
             return _full_link(
@@ -922,6 +943,11 @@ def link_schema(
     metadata: SemanticMetadata | None = None,
     *,
     config: LinkerConfig | None = None,
+    required_definitions: tuple[str, ...] = (),
 ) -> LinkedSchema:
     """Convenience wrapper around :class:`SchemaLinker`."""
-    return SchemaLinker(metadata=metadata, config=config).link(question, schema)
+    return SchemaLinker(metadata=metadata, config=config).link(
+        question,
+        schema,
+        required_definitions=required_definitions,
+    )

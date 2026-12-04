@@ -62,7 +62,9 @@ def _sql_identifiers(sql: str) -> tuple[set[str], set[str], bool]:
     }
     star = any(
         normalize_identifier(column.name) == "*" for column in statement.find_all(exp.Column)
-    ) or any(statement.find_all(exp.Star))
+    ) or any(
+        not isinstance(star_node.parent, exp.Count) for star_node in statement.find_all(exp.Star)
+    )
     return tables, columns, star
 
 

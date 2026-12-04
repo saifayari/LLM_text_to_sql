@@ -83,6 +83,24 @@ def test_star_does_not_trigger_missing_column_warnings() -> None:
     assert result.warnings == ()
 
 
+def test_count_star_does_not_hide_missing_definition_columns() -> None:
+    metadata = _metadata()
+    linked = link_schema(
+        "What is the total inventory value for each item?",
+        SCHEMA,
+        metadata,
+    )
+
+    result = check_semantic_sql(
+        "SELECT item_name, COUNT(*) FROM inv_detail GROUP BY item_name",
+        linked,
+        metadata,
+    )
+
+    assert any("quantity" in warning for warning in result.warnings)
+    assert any("unit_price" in warning for warning in result.warnings)
+
+
 def test_sql_outside_linked_subset_warns() -> None:
     metadata = _metadata()
     linked = link_schema("Show all the PC data.", SCHEMA, metadata)

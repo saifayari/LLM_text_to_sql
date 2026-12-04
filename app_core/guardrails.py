@@ -24,6 +24,7 @@ import base64
 import sqlite3
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 import sqlglot
@@ -185,8 +186,13 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
+@lru_cache(maxsize=128)
 def _extract_schema(schema_sql: str) -> dict[str, dict[str, str]]:
-    """Parse schema DDL into ``{table: {column: type}}`` (lowercase keys)."""
+    """Parse schema DDL into ``{table: {column: type}}`` (lowercase keys).
+
+    The returned mapping is treated as read-only by all callers, so repeated
+    retries against the same schema reuse one parse.
+    """
     if not schema_sql or not schema_sql.strip():
         raise SchemaError("schema is empty")
 
@@ -249,6 +255,44 @@ def _extract_ctes(statement: exp.Expression) -> tuple[set[str], dict[str, set[st
         }
         if columns:
             output_columns[name] = columns
+
+    return names, output_columns
+
+
+def _extract_derived_tables(
+    statement: exp.Expression,
+) -> tuple[set[str], dict[str, set[str]]]:
+    """Collect aliases and output columns of ``FROM (SELECT ...) AS alias``.
+
+    A derived table is not a real schema table, but its alias is a valid
+    qualifier in the outer query. Without this, correct queries such as
+    ``SELECT sub.name FROM (SELECT name FROM users) AS sub`` are rejected as
+    hallucinated identifiers. When the subquery projects ``*`` its exact output
+    columns are unknown, so we allow any outer column and rely on the inner
+    query's own schema validation plus SQLite execution.
+    """
+    names: set[str] = set()
+    output_columns: dict[str, set[str]] = {}
+
+    for subquery in statement.find_all(exp.Subquery):
+        # Only table-like subqueries in FROM/JOIN are valid qualifiers; scalar
+        # subqueries in the SELECT list are not.
+        if not isinstance(subquery.parent, (exp.From, exp.Join)):
+            continue
+        alias = _clean_identifier(subquery.alias)
+        if not alias:
+            continue
+        names.add(alias)
+
+        named = {
+            _clean_identifier(name)
+            for name in (getattr(subquery.this, "named_selects", None) or [])
+            if _clean_identifier(name)
+        }
+        if "*" in named:
+            continue
+        if named:
+            output_columns[alias] = named
 
     return names, output_columns
 
@@ -484,6 +528,11 @@ def check_sql(sql: str, schema_sql: str) -> GuardrailResult:
             return GuardrailResult(False, f"blocked function: {blocked}", [], sql=sql_text)
 
     cte_names, cte_columns = _extract_ctes(statement)
+    derived_names, derived_columns = _extract_derived_tables(statement)
+    cte_names.update(derived_names)
+    for name, columns in derived_columns.items():
+        cte_columns.setdefault(name, set()).update(columns)
+
     alias_map = _extract_aliases(statement)
     output_aliases = _extract_output_aliases(statement)
 
