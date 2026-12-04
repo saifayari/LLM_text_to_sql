@@ -62,8 +62,8 @@ to the gold SQL (semantically equivalent queries).
 
 - Execution accuracy uses the deterministic synthetic SQLite sandbox, not a
   real production database.
-- Exact match is strict SQL-string equality; 141 execution-correct predictions
-  are counted as exact-match misses.
+- Exact match uses sqlglot normalization; 141 execution-correct predictions
+  are counted as exact-match misses. It is not a semantic-equivalence guarantee.
 - The fine-tuned model is a 200-step QLoRA run, not the full 2-epoch schedule.
 - This is an in-distribution held-out check, not Spider/BIRD or an external
   benchmark.
