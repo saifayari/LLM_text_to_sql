@@ -5,6 +5,7 @@ and context building are deterministic, local and opt-in; the original prompt
 path is unchanged when no semantic context is supplied.
 """
 
+from app_core.semantic.checks import SemanticCheckResult, check_semantic_sql
 from app_core.semantic.clarification import (
     ClarificationOption,
     ClarificationRequest,
@@ -54,11 +55,13 @@ __all__ = [
     "MetadataIssue",
     "RelationshipMetadata",
     "SchemaLinker",
+    "SemanticCheckResult",
     "SemanticMetadata",
     "TableMetadata",
     "apply_clarification",
     "build_clarification_context",
     "build_semantic_context",
+    "check_semantic_sql",
     "context_terms",
     "detect_clarifications",
     "empty_metadata",

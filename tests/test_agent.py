@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app_core.agent import run_with_retry
-from app_core.guardrails import UNANSWERABLE, ExecutionResult, UnsafeSQLError
+from app_core.guardrails import UNANSWERABLE, ExecutionResult, UnsafeSQLError, check_sql
 from app_core.inference import InferenceError
 
 SCHEMA = """
@@ -144,6 +144,44 @@ def test_agent_runs_on_real_sandbox_without_fake_executor() -> None:
     assert result.ok is True
     assert result.result is not None
     assert "name" in result.result.columns
+
+
+def test_prompt_schema_and_context_do_not_replace_validation_schema() -> None:
+    seen: dict[str, str | None] = {}
+    prompt_schema = "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);"
+
+    def fake_generate(
+        schema: str,
+        question: str,
+        mode: str,
+        feedback: str | None = None,
+        extra_context: str | None = None,
+    ) -> str:
+        del question, mode, feedback
+        seen["prompt_schema"] = schema
+        seen["extra_context"] = extra_context
+        return "SELECT name FROM users;"
+
+    def fake_check(sql: str, schema: str):
+        seen["check_schema"] = schema
+        return check_sql(sql, schema)
+
+    result = run_with_retry(
+        SCHEMA,
+        "q",
+        "zero_shot",
+        generate_fn=fake_generate,
+        check_fn=fake_check,
+        execute_fn=_execution,
+        prompt_schema=prompt_schema,
+        extra_context="Semantic context",
+        max_retries=0,
+    )
+
+    assert result.ok is True
+    assert seen["prompt_schema"] == prompt_schema
+    assert seen["extra_context"] == "Semantic context"
+    assert seen["check_schema"] == SCHEMA
 
 
 def test_negative_max_retries_rejected() -> None:

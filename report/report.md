@@ -69,6 +69,9 @@ say when a question cannot be answered from the given schema.
   schema.
 - An honest FP16-vs-Q4_K_M comparison, including per-example agreement and a
   failure taxonomy.
+- An optional semantic layer: JSON metadata, deterministic schema linking,
+  compact prompt context, model-free clarification, advisory semantic checks,
+  and a Streamlit semantic trace.
 - A minimal Streamlit application and a CPU Docker image.
 
 ---
@@ -422,6 +425,40 @@ them because they are syntactically valid SQLite. The quantized model also
 fixes 5 fp16 paraphrasing mistakes, which is why the net accuracy loss is
 small.
 
+### 9.7 Semantic layer v1 (deterministic regression)
+
+A separate semantic evaluation is recorded in `results/semantic_v1/`. It does
+**not** modify the baseline results above and does **not** call the fine-tuned
+model. Reproduce with:
+
+```powershell
+# .venv-train
+python -m eval.semantic_eval --output results/semantic_v1
+```
+
+Artifacts:
+
+- `semantic_eval.json`: full payload;
+- `summary.csv`: component-level counts;
+- `cases.jsonl`: per-case evidence;
+- `config.json`: metadata, schema, linker thresholds and measurement flags;
+- `summary.md`: human-readable summary.
+
+On the curated 14-case regression set, **14/14 cases passed**:
+
+| Component | n | Passed |
+|---|---:|---:|
+| Schema linking | 5 | 5 |
+| Clarification | 3 | 3 |
+| Advisory semantic checks | 6 | 6 |
+
+This measures deterministic behaviour, not SQL-generation quality. In
+particular, `model_called=false`, `sql_executed=false`,
+`execution_accuracy_measured=false`, and `semantic_warnings_are_blocking=false`.
+The 14/14 score must not be compared with the model's 85.3%/83.7% execution
+accuracy. No improvement in SQL accuracy from the semantic layer is claimed
+without a separate model run.
+
 ---
 
 ## 10. Ablation and pending work
@@ -437,6 +474,8 @@ small.
 | Perplexity | Base vs fine-tuned | ⏳ TODO |
 | Local LLM judge | 1–5 score, 50 samples | ⏳ TODO |
 | Error taxonomy | Automatic classification | ⏳ TODO |
+| Semantic layer v1 | Schema linking + clarification + advisory checks | ✅ recorded |
+| Semantic context vs baseline | Same model, same examples, with/without metadata | ⏳ TODO |
 | Ambiguity test | 20 ambiguous questions | ⏳ TODO |
 | French test | Cross-lingual check | ⏳ TODO |
 | Dataset bias | Qualitative analysis | ⏳ TODO |
@@ -451,19 +490,28 @@ not yet run on the 300-example set.
 
 ### 11.1 Streamlit interface
 
-The application is deliberately minimal:
+The application is deliberately small but transparent:
 
 1. paste a SQLite schema (a two-table example is prefilled);
 2. type a natural-language question;
-3. click **Generate SQL**.
+3. click **Generate SQL**;
+4. answer any deterministic clarification card before generation.
 
-It returns the SQL, the guardrail verdict, the result table and a row count.
-The page does **not** display the model name, prompt mode, fine-tuning details
-or evaluation metrics; those belong to the report and the README.
+It returns the SQL, the guardrail verdict, the result table and a row count. It
+also exposes a **semantic trace**: selected tables, matched terms, matched
+definitions, linked DDL, prompt context, fallback state and advisory warnings. A
+**metadata explorer** shows tables, columns, synonyms, business definitions and
+ambiguity rules. Metadata is loaded from `metadata/demo_inventory.json` by
+default (`SEMANTIC_METADATA_PATH` can override it) and is enabled only when it
+matches the current schema.
+
+The page still does **not** display fine-tuning details or evaluation metrics;
+those belong to the report and the README.
 
 Generation, validation and execution all go through `app_core`; the UI adds no
-second execution path. A successful result is kept in `st.session_state` so it
-survives Streamlit reruns.
+second execution path. Semantic warnings are advisory and never replace AST
+guardrails. A successful result is kept in `st.session_state` so it survives
+Streamlit reruns.
 
 ### 11.2 Docker and Hugging Face Spaces
 
@@ -488,13 +536,26 @@ survives Streamlit reruns.
 3. **Partial training.** The recorded fine-tune is 200 steps (≈0.84 epoch
    equivalent), not the full 2-epoch schedule. More steps may improve accuracy.
 4. **Incomplete ablation.** Few-shot, CoT, the agent loop, the 0.5B fallback,
-   perplexity, judge, error taxonomy, ambiguity, French and bias analyses are
-   implemented or scaffolded but **not yet evaluated**.
+   perplexity, judge, error taxonomy, the 20-question ambiguity test, French and
+   bias analyses are implemented or scaffolded but **not yet evaluated**. A
+   separate 14-case semantic-layer regression is recorded, but it is not a
+   model-quality benchmark.
 5. **Small model.** 1.5B parameters limits complex multi-hop reasoning; errors
    concentrate on literal copying and joins.
 6. **Guardrail scope.** Safety checks are syntactic and schema-based; they do
-   not enforce column-level access policy or semantic correctness.
-7. **UI scope.** The demo runs against synthetic rows, so returned values are
+   not enforce column-level access policy or semantic correctness. The linked
+   schema is a prompt optimisation, not a security boundary; full-schema
+   validation and read-only execution remain authoritative.
+7. **Semantic layer scope.** Metadata is hand-authored and can be stale;
+   `validate_against_schema()` checks names/structure, not business truth.
+   Business-definition expressions are documentation, not executed SQL.
+   Schema linking and clarification are heuristic; unresolved ambiguity asks
+   the user but cannot guarantee that every ambiguous question is detected.
+   `check_semantic_sql()` checks only obvious linked-table/required-column use;
+   advisory warnings are not proof of semantic correctness. No production
+   database is sampled. A separate same-model semantic-context vs. baseline
+   execution-accuracy run remains TODO.
+8. **UI scope.** The demo runs against synthetic rows, so returned values are
    illustrative, not user data.
 
 ---
@@ -555,7 +616,7 @@ python eval\evaluate.py --config config\train.yaml `
   --max-examples 300 --max-new-tokens 256 --seed 42
 
 # Tests and lint
-python -m pytest -q        # 140 passed at the time of writing
+python -m pytest -q        # 196 passed at the time of writing
 ruff check .               # config in ruff.toml
 
 # Application

@@ -22,6 +22,11 @@ if str(ROOT) not in sys.path:
 
 from app_core.guardrails import UNANSWERABLE
 from app_core.inference import GenerationConfig, load_model
+from app_core.semantic import (
+    SemanticMetadata,
+    load_metadata,
+    validate_against_schema,
+)
 from app_core.service import AskResult, ask, default_gguf_path
 
 # ---------------------------------------------------------------------------
@@ -39,6 +44,12 @@ DEMO_TIMEOUT_SECONDS = float(os.environ.get("DEMO_TIMEOUT_SECONDS", "5.0"))
 MODEL_FILE = os.environ.get("MODEL_FILE", "qwen2.5-coder-1.5b-sql-q4_k_m.gguf")
 MODEL_REPO = os.environ.get("MODEL_REPO", "").strip()
 MODEL_CACHE_DIR = Path(os.environ.get("MODEL_CACHE_DIR", str(ROOT / ".cache" / "models")))
+SEMANTIC_METADATA_PATH = Path(
+    os.environ.get(
+        "SEMANTIC_METADATA_PATH",
+        str(ROOT / "metadata" / "demo_inventory.json"),
+    )
+).expanduser()
 
 DEFAULT_SCHEMA = """CREATE TABLE inv_detail (
     id INTEGER PRIMARY KEY,
@@ -115,6 +126,30 @@ def _generation_config() -> GenerationConfig:
         n_gpu_layers=N_GPU_LAYERS,
         seed=42,
     )
+
+
+@st.cache_resource(show_spinner=False)
+def _load_semantic_metadata() -> SemanticMetadata | None:
+    """Load optional JSON metadata; a missing or invalid file is non-fatal."""
+    if not SEMANTIC_METADATA_PATH.is_file():
+        return None
+    try:
+        return load_metadata(SEMANTIC_METADATA_PATH)
+    except Exception:
+        return None
+
+
+def _metadata_for_schema(
+    metadata: SemanticMetadata | None,
+    schema: str,
+) -> tuple[SemanticMetadata | None, list[Any]]:
+    """Enable metadata only when it matches the current schema."""
+    if metadata is None:
+        return None, []
+    issues = validate_against_schema(metadata, schema)
+    if issues:
+        return None, list(issues)
+    return metadata, []
 
 
 # ---------------------------------------------------------------------------
@@ -527,9 +562,15 @@ def _render_header(ready: bool) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _clear_clarification_state() -> None:
+    st.session_state.pop("clarification_selection", None)
+    st.session_state.pop("clarification_rule", None)
+
+
 def _clear() -> None:
     st.session_state.pop("last_result", None)
     st.session_state.pop("auto_generate", None)
+    _clear_clarification_state()
     st.session_state["question"] = ""
 
 
@@ -537,16 +578,173 @@ def _set_question(text: str) -> None:
     st.session_state["question"] = text
     st.session_state["auto_generate"] = True
     st.session_state.pop("last_result", None)
+    _clear_clarification_state()
 
 
 def _reset_schema() -> None:
     st.session_state["schema"] = DEFAULT_SCHEMA
     st.session_state.pop("auto_generate", None)
     st.session_state.pop("last_result", None)
+    _clear_clarification_state()
+
+
+def _render_clarification(result: AskResult) -> None:
+    clarification = result.clarification
+    if clarification is None or not clarification.needs_clarification:
+        return
+    request = clarification.first_unresolved
+    if request is None:
+        return
+
+    st.markdown('<div class="result-sub">Clarification</div>', unsafe_allow_html=True)
+    st.warning(request.question)
+    options = [option.label for option in request.options]
+    if not options:
+        st.info("No selectable interpretations were configured for this ambiguity.")
+        return
+
+    choice = st.radio(
+        "Choose one interpretation",
+        options,
+        key=f"clarification_choice_{request.rule}",
+        help=(
+            "The selection is passed to the model as context; it does not "
+            "bypass SQL validation."
+        ),
+    )
+    with st.expander("What do these interpretations mean?", expanded=False):
+        for option in request.options:
+            st.markdown(f"- **{option.label}** — {option.definition}")
+
+    if st.button(
+        "Continue with this interpretation",
+        key=f"clarification_submit_{request.rule}",
+        type="primary",
+        use_container_width=True,
+    ):
+        st.session_state["clarification_selection"] = choice
+        st.session_state["clarification_rule"] = request.rule
+        st.session_state["auto_generate"] = True
+        st.rerun()
+
+    st.caption(
+        "The model still has to produce a valid query. Clarification does not "
+        "guarantee semantic correctness."
+    )
+
+
+def _render_semantic_trace(result: AskResult) -> None:
+    linked = result.linked_schema
+    clarification = result.clarification
+    if (
+        linked is None
+        and not result.semantic_context
+        and not result.semantic_warnings
+        and clarification is None
+    ):
+        return
+
+    with st.expander("Semantic trace", expanded=False):
+        if clarification is not None and clarification.requests:
+            st.markdown("**Clarification**")
+            for request in clarification.requests:
+                if request.resolved_option is not None:
+                    st.caption(f"{request.rule}: {request.resolved_option.label}")
+                else:
+                    st.caption(f"{request.rule}: unresolved")
+
+        if linked is not None:
+            st.markdown("**Schema linking**")
+            metrics = st.columns(3)
+            metrics[0].metric("Prompt tables", linked.table_count)
+            metrics[1].metric("Prompt columns", linked.column_count)
+            metrics[2].metric("Matched terms", len(linked.matched_terms))
+            st.caption("Tables: " + (", ".join(linked.tables) or "(full schema)"))
+            if linked.matched_terms:
+                st.caption("Matched terms: " + ", ".join(linked.matched_terms))
+            if linked.matched_definitions:
+                st.caption("Definitions: " + ", ".join(linked.matched_definitions))
+            if linked.fallback:
+                st.caption("Fallback: " + (linked.fallback_reason or "full schema"))
+            if linked.relationships:
+                joins = "; ".join(
+                    relationship.join_condition
+                    or (
+                        f"{relationship.from_table}.{relationship.from_column} = "
+                        f"{relationship.to_table}.{relationship.to_column}"
+                    )
+                    for relationship in linked.relationships
+                )
+                st.caption("Relationships: " + joins)
+            if linked.ddl and not linked.fallback:
+                st.markdown("**Linked DDL**")
+                st.code(linked.ddl, language="sql")
+
+        if result.semantic_context:
+            st.markdown("**Prompt context**")
+            st.code(result.semantic_context, language="text")
+
+        if result.semantic_warnings:
+            st.markdown("**Advisory warnings**")
+            for warning in result.semantic_warnings:
+                st.warning(warning)
+            st.caption(
+                "Semantic warnings are heuristic and are not a correctness guarantee."
+            )
+
+
+def _render_metadata_explorer(
+    metadata: SemanticMetadata | None,
+    issues: list[Any],
+) -> None:
+    if metadata is None:
+        return
+
+    with st.expander("Semantic metadata explorer", expanded=False):
+        if issues:
+            st.warning("This metadata is not active for the current schema.")
+            for issue in issues[:6]:
+                st.caption(f"{issue.path}: {issue.message}")
+            if len(issues) > 6:
+                st.caption(f"... and {len(issues) - 6} more issue(s).")
+        else:
+            st.success("Active for the current schema.")
+
+        st.caption(
+            f"{len(metadata.tables)} table(s) · "
+            f"{len(metadata.business_definitions)} definition(s) · "
+            f"{len(metadata.ambiguities)} ambiguity rule(s)"
+        )
+
+        for table in metadata.tables.values():
+            description = table.description or table.purpose
+            st.markdown(f"**`{table.name}`** — {description or 'No description.'}")
+            if table.synonyms:
+                st.caption("Synonyms: " + ", ".join(table.synonyms))
+            for column in table.columns.values():
+                detail = column.description or column.business_meaning
+                suffix = f" — {detail}" if detail else ""
+                st.caption(f"`{column.name}`{suffix}")
+
+        if metadata.business_definitions:
+            st.markdown("**Business definitions**")
+            for definition in metadata.business_definitions.values():
+                st.caption(f"`{definition.name}` — {definition.definition}")
+
+        if metadata.ambiguities:
+            st.markdown("**Ambiguity rules**")
+            for rule in metadata.ambiguities.values():
+                st.caption(f"`{rule.name}` — {rule.question}")
 
 
 def _render_result(result: AskResult) -> None:
-    if result.ok:
+    clarification_pending = (
+        result.clarification is not None
+        and result.clarification.needs_clarification
+    )
+    if clarification_pending:
+        status_class, status_label = "warn", "Clarification"
+    elif result.ok:
         status_class, status_label = "ok", "Success"
     elif result.verdict is not None and result.verdict.reason == UNANSWERABLE:
         status_class, status_label = "warn", "Unanswerable"
@@ -562,8 +760,17 @@ def _render_result(result: AskResult) -> None:
         unsafe_allow_html=True,
     )
 
-    if result.error and (result.verdict is None or result.verdict.ok):
+    if (
+        result.error
+        and (result.verdict is None or result.verdict.ok)
+        and not (
+            clarification_pending
+            and result.error.startswith("Clarification required")
+        )
+    ):
         st.error(result.error)
+
+    _render_clarification(result)
 
     if result.sql:
         st.markdown('<div class="result-sub">SQL query</div>', unsafe_allow_html=True)
@@ -605,6 +812,8 @@ def _render_result(result: AskResult) -> None:
     elif result.ok is False and verdict is not None and verdict.ok:
         st.info("The query is valid, but it did not execute. See the error above.")
 
+    _render_semantic_trace(result)
+
 
 # ---------------------------------------------------------------------------
 # Main
@@ -632,6 +841,10 @@ def main() -> None:
     if model_error:
         st.warning("The SQL model is not available right now. Please try again later.")
 
+    semantic_metadata = _load_semantic_metadata()
+    active_metadata: SemanticMetadata | None = None
+    metadata_issues: list[Any] = []
+
     with st.container(key="form_card"):
         left, right = st.columns([1.05, 1], gap="large")
 
@@ -658,12 +871,27 @@ def main() -> None:
                     key="schema",
                     label_visibility="collapsed",
                 )
+            active_metadata, metadata_issues = _metadata_for_schema(
+                semantic_metadata,
+                schema,
+            )
             st.markdown(
                 f'<div class="section-hint">Only tables and columns in this schema can be queried. '
                 f'Sandbox: {DEMO_ROWS_PER_TABLE:,} rows/table · results capped at '
                 f'{DEMO_ROW_CAP:,}.</div>',
                 unsafe_allow_html=True,
             )
+            if semantic_metadata is not None:
+                if active_metadata is not None:
+                    st.caption(
+                        "Semantic metadata active · "
+                        f"{len(active_metadata.tables)} table(s) described."
+                    )
+                else:
+                    st.caption(
+                        "Semantic metadata is inactive for this schema; the baseline "
+                        "prompt will be used."
+                    )
 
         with right:
             st.markdown(
@@ -712,6 +940,8 @@ def main() -> None:
             )
 
         auto_generate = st.session_state.pop("auto_generate", False)
+        clarification_selection = st.session_state.pop("clarification_selection", None)
+        clarification_rule = st.session_state.pop("clarification_rule", None)
         if (generate or auto_generate) and question.strip() and model is not None:
             with st.spinner("Generating and validating SQL..."):
                 result = ask(
@@ -723,8 +953,13 @@ def main() -> None:
                     timeout_seconds=DEMO_TIMEOUT_SECONDS,
                     row_cap=DEMO_ROW_CAP,
                     rows_per_table=DEMO_ROWS_PER_TABLE,
+                    metadata=active_metadata,
+                    clarification_selection=clarification_selection,
+                    clarification_rule=clarification_rule,
                 )
             st.session_state["last_result"] = result
+
+    _render_metadata_explorer(semantic_metadata, metadata_issues)
 
     result = st.session_state.get("last_result")
     if isinstance(result, AskResult):

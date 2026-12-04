@@ -1,0 +1,45 @@
+{
+  "name": "semantic_v1",
+  "generated_by": "eval/semantic_eval.py",
+  "model_called": false,
+  "sql_executed": false,
+  "execution_accuracy_measured": false,
+  "semantic_warnings_are_blocking": false,
+  "metadata_path": "metadata\\demo_inventory.json",
+  "dialect": "sqlite",
+  "schema": "CREATE TABLE inv_detail (\n    id INTEGER PRIMARY KEY,\n    item_name TEXT NOT NULL,\n    quantity INTEGER NOT NULL,\n    unit_price REAL NOT NULL,\n    supplier_id INTEGER REFERENCES suppliers(id),\n    received_on DATE\n);\nCREATE TABLE suppliers (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL,\n    city TEXT\n);",
+  "linker_config": {
+    "max_tables": 6,
+    "min_table_score": 3.0,
+    "relative_score": 0.75,
+    "fuzzy_threshold": 0.86
+  },
+  "summary": [
+    {
+      "component": "clarification",
+      "n": 3,
+      "passed": 3,
+      "pass_rate": 1.0
+    },
+    {
+      "component": "schema_linking",
+      "n": 5,
+      "passed": 5,
+      "pass_rate": 1.0
+    },
+    {
+      "component": "semantic_checks",
+      "n": 6,
+      "passed": 6,
+      "pass_rate": 1.0
+    }
+  ],
+  "n": 14,
+  "passed": 14,
+  "overall_pass_rate": 1.0,
+  "notes": [
+    "Curated regression set; not a model-quality or SQL execution-accuracy benchmark.",
+    "Semantic warnings are advisory only; structural guardrails remain blocking.",
+    "No fine-tuned model is called; no baseline artifacts are overwritten."
+  ]
+}

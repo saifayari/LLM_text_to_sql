@@ -90,6 +90,7 @@ def _default_generate(
     model: ModelLike | None = None,
     model_path: str | None = None,
     config: GenerationConfig | None = None,
+    extra_context: str | None = None,
 ) -> str:
     return generate_sql(
         schema,
@@ -99,6 +100,7 @@ def _default_generate(
         model_path=model_path,
         config=config,
         feedback=feedback,
+        extra_context=extra_context,
     )
 
 
@@ -143,19 +145,24 @@ def run_with_retry(
     rows_per_table: int = 6,
     seed: int = 42,
     hint_sql: str | None = None,
+    prompt_schema: str | None = None,
+    extra_context: str | None = None,
 ) -> RetryResult:
     """Generate → guardrail → sandbox execute → retry on error.
 
     Args:
-        schema: ``CREATE TABLE`` statements.
+        schema: Full ``CREATE TABLE`` statements used for validation and
+            execution.
         question: Natural-language question. Treated as data.
         mode: Prompt mode.
         model: Loaded local model. No external API.
         model_path: Local GGUF path if ``model`` is ``None``.
         config: Generation config.
         generate_fn: Optional test injection. Called as
-            ``generate_fn(schema, question, mode, feedback=...)``. When
-            ``None``, :func:`app_core.inference.generate_sql` is used.
+            ``generate_fn(prompt_schema, question, mode, feedback=...,
+            extra_context=...)`` when semantic context is present, or without
+            ``extra_context`` for the baseline path. When ``None``,
+            :func:`app_core.inference.generate_sql` is used.
         execute_fn: Optional test injection. Called as
             ``execute_fn(sql, schema, timeout_seconds=..., row_cap=...,
             rows_per_table=..., seed=..., hint_sql=...)`` when a hint is
@@ -170,6 +177,9 @@ def run_with_retry(
         seed: Deterministic sandbox seed.
         hint_sql: Optional trusted SQL used only to seed realistic values in the
             synthetic sandbox. Never pass model output here.
+        prompt_schema: Optional linked schema subset for generation. The full
+            ``schema`` is still used for validation and execution.
+        extra_context: Optional compact semantic context appended to the prompt.
 
     Returns:
         :class:`RetryResult`. ``UNANSWERABLE`` returns ``ok=False`` with no
@@ -181,18 +191,28 @@ def run_with_retry(
 
     validate = check_fn or check_sql
     run_execution = execute_fn or execute_readonly
+    generation_schema = prompt_schema or schema
 
     def call_generate(feedback: str | None) -> str:
         if generate_fn is not None:
-            return generate_fn(schema, question, mode, feedback=feedback)
+            if extra_context:
+                return generate_fn(
+                    generation_schema,
+                    question,
+                    mode,
+                    feedback=feedback,
+                    extra_context=extra_context,
+                )
+            return generate_fn(generation_schema, question, mode, feedback=feedback)
         return _default_generate(
-            schema,
+            generation_schema,
             question,
             mode,
             feedback=feedback,
             model=model,
             model_path=model_path,
             config=config,
+            extra_context=extra_context,
         )
 
     history: list[Attempt] = []

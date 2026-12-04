@@ -402,15 +402,64 @@ Selected options carry their business definition, required tables/columns and
 documentation expression into the prompt context. Stale option definitions
 produce warnings rather than crashing.
 
+**Application workflow and UI.** `app_core.service.ask()` integrates the semantic
+layer without changing the baseline path:
+
+```python
+from app_core.service import ask
+
+result = ask(
+    question,
+    schema,
+    model=model,
+    metadata=metadata,                 # opt-in
+    clarification_selection=selection, # only after the user chooses
+    clarification_rule=rule_name,
+)
+```
+
+When metadata is supplied, `ask()`:
+
+1. detects unresolved ambiguities and returns a clarification result **before**
+   calling the model;
+2. links the schema for the prompt and builds the compact context;
+3. forwards the linked DDL and context to the existing generation path;
+4. validates and executes against the **full** schema, never the linked subset;
+5. runs advisory semantic checks and exposes them as non-blocking warnings.
+
+`AskResult` now carries `clarification`, `clarification_resolution`,
+`linked_schema`, `semantic_context` and `semantic_warnings`, and `to_dict()`
+includes them for traces. The Streamlit app adds a clarification card, a
+semantic trace (selected tables, matched terms, definitions, linked DDL and
+prompt context), an advisory-warning panel and a metadata explorer. Metadata is
+enabled only when `validate_against_schema()` reports no issues; otherwise the
+baseline prompt is used and the mismatch is shown in the explorer. The default
+path is `metadata/demo_inventory.json`; override it with
+`SEMANTIC_METADATA_PATH`.
+
+**Semantic checks.** `app_core.semantic.check_semantic_sql()` parses generated
+SQL with `sqlglot` and warns when a query appears to ignore the linked tables or
+the columns required by a matched business definition. These checks are
+heuristic, never blocking, and never presented as proof of semantic correctness.
+
 Run the semantic tests with:
 
 ```powershell
 # .venv-train
-python -m pytest tests/test_semantic_metadata.py tests/test_schema_linking.py tests/test_clarification.py -q
+python -m pytest tests/test_semantic_metadata.py tests/test_schema_linking.py tests/test_clarification.py tests/test_semantic_checks.py tests/test_semantic_service.py tests/test_semantic_eval.py -q
 ```
 
-Clarification is available in the core API. Streamlit integration is a later
-phase; the app workflow is not wired to semantic context or clarification yet.
+Run the deterministic semantic regression (no model call, no SQL execution):
+
+```powershell
+# .venv-train
+python -m eval.semantic_eval --output results/semantic_v1
+```
+
+It writes `semantic_eval.json`, `summary.csv`, `cases.jsonl`, `config.json` and
+`summary.md` under `results/semantic_v1/`. The score measures schema-linking,
+clarification and advisory-check behaviour, not SQL execution accuracy; baseline
+artifacts are not modified.
 
 ### Local GGUF inference (Phase 2)
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +31,20 @@ from app_core.inference import (
     generate_sql,
 )
 from app_core.prompts import PromptMode
+from app_core.semantic import (
+    ClarificationRequest,
+    ClarificationResolution,
+    ClarificationResult,
+    LinkedSchema,
+    LinkerConfig,
+    SemanticMetadata,
+    build_clarification_context,
+    build_semantic_context,
+    check_semantic_sql,
+    detect_clarifications,
+    link_schema,
+    resolve_clarification,
+)
 
 __all__ = [
     "DEFAULT_GGUF_FILENAME",
@@ -62,6 +76,11 @@ class AskResult:
     attempts: int = 0
     history: list[Attempt] = field(default_factory=list)
     error: str | None = None
+    clarification: ClarificationResult | None = None
+    clarification_resolution: ClarificationResolution | None = None
+    linked_schema: LinkedSchema | None = None
+    semantic_context: str = ""
+    semantic_warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-serialisable summary (rows can be large; kept explicit)."""
@@ -76,6 +95,19 @@ class AskResult:
             "attempts": self.attempts,
             "history": [attempt.to_dict() for attempt in self.history],
             "error": self.error,
+            "clarification": (
+                self.clarification.to_dict() if self.clarification else None
+            ),
+            "clarification_resolution": (
+                self.clarification_resolution.to_dict()
+                if self.clarification_resolution
+                else None
+            ),
+            "linked_schema": (
+                self.linked_schema.to_dict() if self.linked_schema else None
+            ),
+            "semantic_context": self.semantic_context,
+            "semantic_warnings": list(self.semantic_warnings),
         }
 
 
@@ -132,6 +164,33 @@ def _execution_error_text(exc: Exception) -> str:
     return f"Execution failed: {exc}"
 
 
+def _join_context(*parts: str | None) -> str:
+    return "\n\n".join(part.strip() for part in parts if part and part.strip())
+
+
+def _clarification_error(result: ClarificationResult) -> str:
+    request = result.first_unresolved
+    if request is None:
+        return "Clarification required."
+    return f"Clarification required: {request.question}"
+
+
+def _select_clarification_request(
+    result: ClarificationResult,
+    rule: str | None,
+) -> ClarificationRequest | None:
+    unresolved = [request for request in result.requests if request.needs_clarification]
+    if not unresolved:
+        return None
+    if rule:
+        key = rule.strip().lower()
+        for request in unresolved:
+            if request.rule.strip().lower() == key:
+                return request
+        return None
+    return unresolved[0]
+
+
 def ask(
     question: str,
     schema: str,
@@ -149,8 +208,17 @@ def ask(
     generate_fn: GenerateFn | None = None,
     execute_fn: ExecuteFn | None = None,
     check_fn: CheckFn | None = None,
+    metadata: SemanticMetadata | None = None,
+    clarification_selection: str | None = None,
+    clarification_rule: str | None = None,
+    linker_config: LinkerConfig | None = None,
 ) -> AskResult:
     """Generate, validate and execute one question.
+
+    Semantic metadata is opt-in. When ``metadata`` is provided, the workflow
+    detects unresolved ambiguities, links the schema for the prompt, builds a
+    compact business context, and runs advisory semantic checks. The full
+    ``schema`` is still used for validation and execution.
 
     Args:
         question: Natural-language question. Treated as data.
@@ -166,9 +234,17 @@ def ask(
         seed: Deterministic sandbox seed.
         hint_sql: Trusted demo SQL used only to seed realistic sandbox rows.
             Never pass model output here.
-        generate_fn: Optional test injection.
+        generate_fn: Optional test injection. It receives the linked prompt
+            schema and, when semantic context is present, ``extra_context``.
         execute_fn: Optional test injection.
         check_fn: Optional guardrail injection.
+        metadata: Optional semantic metadata; enables clarification, schema
+            linking, context and semantic checks.
+        clarification_selection: Selected option label or definition for the
+            first unresolved clarification request.
+        clarification_rule: Optional ambiguity rule name when a selection is
+            supplied. Defaults to the first unresolved request.
+        linker_config: Optional schema-linking thresholds.
 
     Returns:
         :class:`AskResult`; never raises for generation/validation/execution
@@ -178,7 +254,19 @@ def ask(
     schema = (schema or "").strip()
     started = time.perf_counter()
 
+    clarification_result: ClarificationResult | None = None
+    clarification_resolution: ClarificationResolution | None = None
+    linked_schema: LinkedSchema | None = None
+    semantic_context = ""
+    semantic_warnings: list[str] = []
+    prompt_schema = schema
+
     def finish(result: AskResult) -> AskResult:
+        result.clarification = clarification_result
+        result.clarification_resolution = clarification_resolution
+        result.linked_schema = linked_schema
+        result.semantic_context = semantic_context
+        result.semantic_warnings = list(semantic_warnings)
         result.latency_ms = (time.perf_counter() - started) * 1000.0
         return result
 
@@ -196,6 +284,89 @@ def ask(
                 error="The model is not loaded. Check the model card in the sidebar.",
             )
         )
+
+    if metadata is not None:
+        clarification_result = detect_clarifications(question, metadata)
+        if clarification_selection:
+            target = _select_clarification_request(
+                clarification_result,
+                clarification_rule,
+            )
+            if target is None:
+                return finish(
+                    AskResult(
+                        False,
+                        question,
+                        "",
+                        mode,
+                        clarification=clarification_result,
+                        error=(
+                            "No matching unresolved clarification request. "
+                            "Please choose one of the offered interpretations."
+                        ),
+                    )
+                )
+            try:
+                clarification_resolution = resolve_clarification(
+                    question,
+                    target,
+                    clarification_selection,
+                )
+            except ValueError as exc:
+                return finish(
+                    AskResult(
+                        False,
+                        question,
+                        "",
+                        mode,
+                        clarification=clarification_result,
+                        error=str(exc),
+                    )
+                )
+            clarification_result = ClarificationResult(
+                question=clarification_result.question,
+                requests=tuple(
+                    replace(
+                        request,
+                        resolved_option=clarification_resolution.option,
+                    )
+                    if request is target
+                    else request
+                    for request in clarification_result.requests
+                ),
+                warnings=clarification_result.warnings,
+            )
+
+        if clarification_result.needs_clarification:
+            return finish(
+                AskResult(
+                    False,
+                    question,
+                    "",
+                    mode,
+                    clarification=clarification_result,
+                    error=_clarification_error(clarification_result),
+                )
+            )
+
+        linked_schema = link_schema(
+            question,
+            schema,
+            metadata,
+            config=linker_config,
+        )
+        semantic_context = build_semantic_context(linked_schema, metadata)
+        clarification_contexts = [
+            build_clarification_context(request, request.resolved_option)
+            for request in clarification_result.requests
+            if request.resolved_option is not None
+        ]
+        semantic_context = _join_context(
+            semantic_context,
+            *clarification_contexts,
+        )
+        semantic_warnings.extend(linked_schema.warnings)
+        prompt_schema = linked_schema.ddl or schema
 
     validate = check_fn or check_sql
     run_execution = execute_fn or execute_readonly
@@ -217,6 +388,8 @@ def ask(
                 rows_per_table=rows_per_table,
                 seed=seed,
                 hint_sql=hint_sql,
+                prompt_schema=prompt_schema,
+                extra_context=semantic_context or None,
             )
         except Exception as exc:  # defensive: never crash the UI
             return finish(
@@ -238,6 +411,10 @@ def ask(
             )
 
         verdict = validate(sql, schema) if sql.strip() else None
+        if verdict is not None and verdict.ok:
+            semantic_warnings.extend(
+                check_semantic_sql(sql, linked_schema, metadata).warnings
+            )
         return finish(
             AskResult(
                 retry.ok,
@@ -254,9 +431,25 @@ def ask(
 
     try:
         if generate_fn is not None:
-            sql = generate_fn(schema, question, mode, feedback=None)
+            if semantic_context:
+                sql = generate_fn(
+                    prompt_schema,
+                    question,
+                    mode,
+                    feedback=None,
+                    extra_context=semantic_context,
+                )
+            else:
+                sql = generate_fn(prompt_schema, question, mode, feedback=None)
         else:
-            sql = generate_sql(schema, question, mode, model=model, config=config)
+            sql = generate_sql(
+                prompt_schema,
+                question,
+                mode,
+                model=model,
+                config=config,
+                extra_context=semantic_context or None,
+            )
     except InferenceError as exc:
         return finish(
             AskResult(False, question, "", mode, error=f"Generation failed: {exc}")
@@ -297,6 +490,10 @@ def ask(
                 error=error,
             )
         )
+
+    semantic_warnings.extend(
+        check_semantic_sql(sql, linked_schema, metadata).warnings
+    )
 
     try:
         execution = run_execution(

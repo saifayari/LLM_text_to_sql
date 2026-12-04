@@ -94,8 +94,9 @@ foreign keys.
 ```
 
 `expression` is documentation/context. It is **not executed** as arbitrary SQL.
-It can later be used by semantic checks to verify that required tables and
-columns are present, but it is not a replacement for SQL validation.
+Semantic checks use the required tables/columns to emit advisory warnings when a
+generated query appears to ignore a matched definition, but they are not a
+replacement for SQL validation.
 
 ### Ambiguity rules
 
@@ -140,6 +141,22 @@ labels or a synonym of the option's business definition. Unresolved questions
 are never silently assigned a default meaning. If an option points to a missing
 business definition, detection reports a warning and the option remains
 selectable but carries no invented definition.
+
+## Service and UI integration
+
+`app_core.service.ask(..., metadata=metadata)` runs clarification detection,
+schema linking, context building, generation, full-schema validation/execution
+and advisory semantic checks. Pass `clarification_selection` (and optionally
+`clarification_rule`) after the user chooses an interpretation. The result
+exposes `linked_schema`, `semantic_context`, `semantic_warnings`, `clarification`
+and `clarification_resolution`.
+
+The Streamlit app loads `metadata/demo_inventory.json` by default (override with
+`SEMANTIC_METADATA_PATH`). It enables metadata only when
+`validate_against_schema()` reports no issues, shows a clarification card, and
+provides a semantic trace plus a metadata explorer. If metadata is stale or the
+schema was edited, the app falls back to the baseline prompt and displays the
+mismatch.
 
 ## Validation
 
