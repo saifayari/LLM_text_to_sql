@@ -48,6 +48,7 @@ COPY .streamlit ./.streamlit
 COPY app ./app
 COPY app_core ./app_core
 COPY data/fake_db.py ./data/fake_db.py
+COPY metadata ./metadata
 
 RUN mkdir -p /app/.cache/models /app/.cache/huggingface
 

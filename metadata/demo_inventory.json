@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "database": "demo_inventory",
+  "dialect": "sqlite",
+  "tables": {
+    "inv_detail": {
+      "description": "One inventory line item per product and receipt.",
+      "purpose": "Track product quantities, prices and suppliers for the demo inventory database.",
+      "synonyms": ["inventory", "inventory detail", "stock", "items", "products"],
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "description": "Unique inventory line-item key.",
+          "business_meaning": "Identifies one inventory row.",
+          "synonyms": ["inventory id", "item id", "row id"]
+        },
+        "item_name": {
+          "type": "TEXT",
+          "description": "Name of the inventory item or product.",
+          "business_meaning": "Product name used to identify what is in stock.",
+          "synonyms": ["item", "product", "product name", "article", "item name"],
+          "sample_values": ["Laptop", "Phone", "PC", "Monitor", "Keyboard", "Mouse"],
+          "value_aliases": {
+            "PC": ["personal computer", "desktop", "pc"],
+            "Laptop": ["notebook", "portable computer"]
+          }
+        },
+        "quantity": {
+          "type": "INTEGER",
+          "description": "Number of units in this inventory row.",
+          "business_meaning": "Stock quantity for the item.",
+          "synonyms": ["units", "stock quantity", "qty", "number of units"],
+          "sample_values": [1, 2, 3, 5, 8]
+        },
+        "unit_price": {
+          "type": "REAL",
+          "description": "Price for one unit.",
+          "business_meaning": "Unit cost used to calculate inventory value.",
+          "synonyms": ["price", "unit cost", "cost per unit"],
+          "sample_values": [9.99, 19.5, 42.0]
+        },
+        "supplier_id": {
+          "type": "INTEGER",
+          "description": "Reference to the supplier that provided the item.",
+          "business_meaning": "Foreign key to suppliers.id.",
+          "synonyms": ["supplier", "vendor id"],
+          "sample_values": [1, 2, 3]
+        },
+        "received_on": {
+          "type": "DATE",
+          "description": "Date the inventory row was received.",
+          "business_meaning": "Receipt date for the stock item.",
+          "synonyms": ["received date", "delivery date", "date received"],
+          "sample_values": ["2023-01-01", "2023-01-08", "2023-02-01"]
+        }
+      }
+    },
+    "suppliers": {
+      "description": "Companies that supply inventory items.",
+      "purpose": "Describe suppliers and their locations for inventory joins.",
+      "synonyms": ["supplier", "vendors", "companies", "vendor list"],
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "description": "Unique supplier key.",
+          "business_meaning": "Identifies one supplier.",
+          "synonyms": ["supplier id", "vendor id"]
+        },
+        "name": {
+          "type": "TEXT",
+          "description": "Supplier company name.",
+          "business_meaning": "Human-readable supplier name.",
+          "synonyms": ["supplier name", "vendor", "company", "company name"],
+          "sample_values": [
+            "Acme Supply",
+            "Northwind Traders",
+            "Globex",
+            "Initech",
+            "Umbrella",
+            "Stark Industries"
+          ]
+        },
+        "city": {
+          "type": "TEXT",
+          "description": "City where the supplier is located.",
+          "business_meaning": "Supplier location.",
+          "synonyms": ["supplier city", "location", "town"],
+          "sample_values": ["Paris", "Berlin", "Madrid", "Rome", "Lisbon", "Vienna"]
+        }
+      }
+    }
+  },
+  "relationships": [
+    {
+      "from_table": "inv_detail",
+      "from_column": "supplier_id",
+      "to_table": "suppliers",
+      "to_column": "id",
+      "description": "Each inventory row can reference one supplier.",
+      "join_condition": "inv_detail.supplier_id = suppliers.id"
+    }
+  ],
+  "business_definitions": {
+    "inventory_value": {
+      "definition": "Total value of inventory, calculated as quantity multiplied by unit_price.",
+      "synonyms": ["inventory value", "stock value", "total inventory value", "inventory worth"],
+      "required_tables": ["inv_detail"],
+      "required_columns": ["quantity", "unit_price"],
+      "expression": "quantity * unit_price"
+    },
+    "units_in_stock": {
+      "definition": "Total number of units in inventory.",
+      "synonyms": ["units in stock", "total quantity", "stock units", "total units"],
+      "required_tables": ["inv_detail"],
+      "required_columns": ["quantity"]
+    },
+    "inventory_row_count": {
+      "definition": "Number of inventory line items.",
+      "synonyms": ["inventory rows", "item count", "number of items"],
+      "required_tables": ["inv_detail"],
+      "required_columns": ["id"]
+    },
+    "supplier_inventory_value": {
+      "definition": "Total inventory value grouped by supplier.",
+      "synonyms": ["supplier inventory value", "supplier stock value", "supplier value"],
+      "required_tables": ["inv_detail", "suppliers"],
+      "required_columns": ["quantity", "unit_price", "supplier_id", "id"],
+      "expression": "SUM(quantity * unit_price) grouped by supplier"
+    }
+  },
+  "ambiguities": {
+    "top_supplier": {
+      "terms": ["top supplier", "best supplier", "biggest supplier", "highest supplier"],
+      "question": "How should suppliers be ranked?",
+      "options": [
+        {
+          "label": "Highest total inventory value",
+          "definition": "supplier_inventory_value"
+        },
+        {
+          "label": "Most inventory rows",
+          "definition": "inventory_row_count"
+        },
+        {
+          "label": "Most units in stock",
+          "definition": "units_in_stock"
+        }
+      ],
+      "requires_definition": true
+    }
+  }
+}

@@ -43,6 +43,9 @@ text2sql/
 ├── requirements.txt           # app / deployment deps only
 ├── requirements-train.txt     # training/eval deps (torch installed separately)
 ├── config/train.yaml          # one config for data, training, merge, eval
+├── metadata/
+│   ├── README.md              # semantic metadata format and extension guide
+│   └── demo_inventory.json    # business context for the demo schema
 ├── data/
 │   ├── prepare_data.py        # chat formatting, fixed splits
 │   └── fake_db.py             # deterministic synthetic SQLite databases
@@ -55,7 +58,8 @@ text2sql/
 │   ├── guardrails.py          # sqlglot AST safety checks
 │   ├── inference.py           # llama-cpp-python GGUF inference
 │   ├── agent.py               # sandbox retry-on-SQL-error loop
-│   └── service.py             # app workflow (ask / repair), no Streamlit
+│   ├── service.py             # app workflow (ask / repair), no Streamlit
+│   └── semantic/              # metadata, schema linking, prompt context
 ├── eval/
 │   ├── evaluate.py            # all configurations -> results/
 │   ├── perplexity.py          # base vs. fine-tuned perplexity
@@ -303,6 +307,89 @@ python -m pytest tests/test_guardrails.py -q
 ```
 
 Guardrail verdict: `{ok, reason, hallucinated_identifiers}`.
+
+### Semantic metadata and schema linking (extension)
+
+The semantic extension is opt-in and leaves the fine-tuned model, LoRA adapter,
+merged model, baseline evaluation artifacts and DDL-only prompt path intact.
+When no metadata or context is supplied, the original prompt is unchanged.
+
+**Metadata layer.** `app_core/semantic/metadata.py` defines tables, columns,
+relationships, business definitions and ambiguity rules. The loader is
+standard-library only (no PyYAML, no vector database):
+
+```python
+from app_core.semantic import load_metadata, validate_against_schema
+
+metadata = load_metadata("metadata/demo_inventory.json")
+issues = validate_against_schema(metadata, schema_ddl)
+```
+
+`load_metadata()` raises `MetadataError` for malformed structure.
+`validate_against_schema()` returns non-fatal warnings for stale tables,
+columns, relationships or business-definition requirements, so an outdated
+metadata file cannot crash the app.
+
+The format is documented in [`metadata/README.md`](metadata/README.md), and
+[`metadata/demo_inventory.json`](metadata/demo_inventory.json) describes the
+two-table demo schema. Sample values are curated in the file; the app never
+connects to or samples a live database. Business-definition expressions are
+documentation, not arbitrary SQL that is executed.
+
+**Schema linking and compact context.** The linker selects a small table
+subset for the prompt using table/column names, metadata synonyms, sample
+values, value aliases, business definitions, token/plural/fuzzy matching and
+foreign-key expansion:
+
+```python
+from app_core.inference import generate_sql
+from app_core.prompts import build_messages
+from app_core.semantic import build_semantic_context, link_schema
+
+linked = link_schema(question, schema_ddl, metadata)
+context = build_semantic_context(linked, metadata)
+
+# Opt-in, only when context is non-empty:
+messages = build_messages(schema, question, "finetuned", extra_context=context)
+sql = generate_sql(
+    schema,
+    question,
+    "finetuned",
+    model=model,
+    extra_context=context,
+)
+```
+
+`LinkedSchema` exposes the linked DDL, selected tables, matched columns,
+relationships, matched terms, matched business definitions, scores, fallback
+state and warnings; `to_dict()` is available for evaluation traces and UI
+transparency.
+
+Linking is deliberately conservative:
+
+* If nothing matches strongly, the schema is invalid, or required tables exceed
+  the configured limit, the linker falls back to the full schema.
+* The **linked DDL is used only for prompting**. `check_sql()` and
+  `execute_readonly()` still receive the full schema.
+* Defaults are `LinkerConfig(max_tables=6, min_table_score=3.0,
+  relative_score=0.75, fuzzy_threshold=0.86)` and
+  `build_semantic_context(max_chars=2400, max_columns_per_table=8,
+  max_sample_values=4)`.
+* The context block puts relationships and matched business definitions before
+  column details, so important joins survive truncation.
+* Semantic linking is heuristic, not a correctness guarantee. Warnings remain
+  non-blocking; structural validation and read-only execution remain the hard
+  safeguards.
+
+Run the semantic tests with:
+
+```powershell
+# .venv-train
+python -m pytest tests/test_semantic_metadata.py tests/test_schema_linking.py -q
+```
+
+Clarification and Streamlit integration are later phases; the app workflow is
+not wired to semantic context yet.
 
 ### Local GGUF inference (Phase 2)
 

@@ -189,6 +189,7 @@ def generate_sql(
     model_path: str | Path | None = None,
     config: GenerationConfig | None = None,
     feedback: str | None = None,
+    extra_context: str | None = None,
     n_ctx: int = 2048,
     n_threads: int | None = None,
     n_gpu_layers: int = 0,
@@ -204,6 +205,8 @@ def generate_sql(
         model_path: Path to a local GGUF. Required when ``model`` is ``None``.
         config: :class:`GenerationConfig`; defaults are CPU-friendly.
         feedback: Optional retry feedback from :mod:`app_core.agent`.
+        extra_context: Optional compact business context from semantic schema
+            linking. ``None`` preserves the original prompt exactly.
         n_ctx: Used when loading ``model_path`` (default 2048).
         n_threads: Used when loading ``model_path``; ``None`` auto.
         n_gpu_layers: Used when loading ``model_path``; 0 = CPU.
@@ -238,7 +241,12 @@ def generate_sql(
             verbose=False,
         )
 
-    messages = build_messages(schema, question, mode=mode)
+    messages = build_messages(
+        schema,
+        question,
+        mode=mode,
+        extra_context=extra_context,
+    )
     messages = _append_feedback(messages, feedback)
 
     try:

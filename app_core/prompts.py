@@ -119,6 +119,8 @@ def build_messages(
     schema: str,
     question: str,
     mode: PromptMode = "zero_shot",
+    *,
+    extra_context: str | None = None,
 ) -> list[dict[str, str]]:
     """Return a Qwen/ChatML ``messages`` list for the requested prompt mode.
 
@@ -126,6 +128,9 @@ def build_messages(
         schema: One or more ``CREATE TABLE`` statements.
         question: Natural-language business question.
         mode: One of ``zero_shot``, ``few_shot``, ``cot`` or ``finetuned``.
+        extra_context: Optional compact business context inserted between the
+            schema and the question. When omitted, the prompt is byte-identical
+            to the original fine-tuning prompt.
 
     Raises:
         ValueError: If ``mode`` is unknown or the question is empty.
@@ -136,8 +141,14 @@ def build_messages(
     if not question:
         raise ValueError("question must not be empty")
 
+    schema_text = normalize_schema(schema)
+    context = (extra_context or "").strip()
+    if context:
+        schema_text = (
+            f"{schema_text}\n\n### Business context:\n{context}"
+        )
     user_content = USER_TEMPLATE.format(
-        schema=normalize_schema(schema),
+        schema=schema_text,
         question=question,
     )
 
