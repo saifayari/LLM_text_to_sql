@@ -66,6 +66,10 @@ _LAST_NAME_POOL = ("Smith", "Jones", "Brown", "Taylor", "Wilson", "Davies")
 _CITY_POOL = ("Paris", "Berlin", "Madrid", "Rome", "Lisbon", "Vienna")
 _COUNTRY_POOL = ("France", "Germany", "Spain", "Italy", "Portugal", "Austria")
 _PRODUCT_POOL = ("Laptop", "Phone", "Tablet", "Monitor", "Keyboard", "Mouse")
+# Demo-only inventory values. Keeping this separate preserves the exact
+# synthetic rows used by the evaluation splits.
+_INVENTORY_POOL = ("Laptop", "Phone", "PC", "Monitor", "Keyboard", "Mouse")
+_COMPANY_POOL = ("Acme Supply", "Northwind Traders", "Globex", "Initech", "Umbrella", "Stark Industries")
 _STATUS_POOL = ("active", "inactive", "pending", "closed", "open", "cancelled")
 _DEPARTMENT_POOL = ("Sales", "Engineering", "HR", "Finance", "Support", "Marketing")
 _GENERIC_POOL = ("alpha", "beta", "gamma", "delta", "epsilon", "zeta")
@@ -309,6 +313,8 @@ def _text_pool(column_name: str, table_name: str = "") -> tuple[str, ...]:
         return _CITY_POOL
     if "country" in name:
         return _COUNTRY_POOL
+    if "inv_detail" in table and ("product" in name or "item" in name):
+        return _INVENTORY_POOL
     if "product" in name or "item" in name:
         return _PRODUCT_POOL
     if "status" in name or "state" in name:
@@ -325,6 +331,8 @@ def _text_pool(column_name: str, table_name: str = "") -> tuple[str, ...]:
         return _COUNTRY_POOL
     if "city" in table:
         return _CITY_POOL
+    if "supplier" in table or "vendor" in table or "company" in table:
+        return _COMPANY_POOL
     if "name" in name:
         return _NAME_POOL
     return _GENERIC_POOL

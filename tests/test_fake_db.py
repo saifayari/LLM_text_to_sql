@@ -31,6 +31,23 @@ CREATE TABLE employees (
 );
 """
 
+INVENTORY_SCHEMA = """
+CREATE TABLE inv_detail (
+    id INTEGER PRIMARY KEY,
+    item_name TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price REAL NOT NULL,
+    supplier_id INTEGER REFERENCES suppliers(id),
+    received_on DATE
+);
+
+CREATE TABLE suppliers (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    city TEXT
+);
+"""
+
 
 def _rows(connection: sqlite3.Connection, sql: str) -> list[tuple]:
     return [tuple(row) for row in connection.execute(sql).fetchall()]
@@ -67,6 +84,17 @@ def test_build_database_creates_tables_and_rows() -> None:
         assert _rows(connection, "SELECT COUNT(*) FROM departments") == [(6,)]
         assert _rows(connection, "SELECT COUNT(*) FROM employees") == [(6,)]
         assert "INT" in _rows(connection, "PRAGMA table_info(employees)")[0][2]
+    finally:
+        connection.close()
+
+
+def test_inventory_demo_uses_pc_and_company_values() -> None:
+    connection = build_database(INVENTORY_SCHEMA, rows_per_table=6)
+    try:
+        items = {row[0] for row in _rows(connection, "SELECT item_name FROM inv_detail")}
+        suppliers = {row[0] for row in _rows(connection, "SELECT name FROM suppliers")}
+        assert "PC" in items
+        assert "Northwind Traders" in suppliers
     finally:
         connection.close()
 

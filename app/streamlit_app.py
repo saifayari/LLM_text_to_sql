@@ -37,22 +37,24 @@ MODEL_FILE = os.environ.get("MODEL_FILE", "qwen2.5-coder-1.5b-sql-q4_k_m.gguf")
 MODEL_REPO = os.environ.get("MODEL_REPO", "").strip()
 MODEL_CACHE_DIR = Path(os.environ.get("MODEL_CACHE_DIR", str(ROOT / ".cache" / "models")))
 
-DEFAULT_SCHEMA = """CREATE TABLE departments (
+DEFAULT_SCHEMA = """CREATE TABLE inv_detail (
     id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL
+    item_name TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price REAL NOT NULL,
+    supplier_id INTEGER REFERENCES suppliers(id),
+    received_on DATE
 );
-CREATE TABLE employees (
+CREATE TABLE suppliers (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
-    department_id INTEGER REFERENCES departments(id),
-    salary REAL,
-    hired_on DATE
+    city TEXT
 );"""
 
 EXAMPLE_QUESTIONS = (
-    ("Top salary", "Which department has the highest average salary?"),
-    ("Recent hires", "List employees hired after 2022."),
-    ("Headcount", "How many employees are in each department?"),
+    ("PC inventory", "Show all the PC data."),
+    ("Inventory value", "What is the total inventory value for each item?"),
+    ("Top supplier", "Which supplier has the highest total inventory value?"),
 )
 
 # ---------------------------------------------------------------------------
@@ -608,7 +610,7 @@ def main() -> None:
                 schema = st.text_area(
                     "Schema (CREATE TABLE statements)",
                     value=DEFAULT_SCHEMA,
-                    height=248,
+                    height=320,
                     key="schema",
                     label_visibility="collapsed",
                 )
@@ -627,7 +629,7 @@ def main() -> None:
                     "Question",
                     key="question",
                     height=132,
-                    placeholder="e.g. Which department has the highest average salary?",
+                    placeholder="e.g. Show all the PC data.",
                     label_visibility="collapsed",
                 )
             st.markdown(
