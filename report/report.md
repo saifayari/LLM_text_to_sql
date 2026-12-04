@@ -122,6 +122,8 @@ higher precision; it is the common choice for CPU inference.
                                          progress timeout, row cap
 ```
 
+![System architecture](../docs/architecture.png)
+
 | Module | Responsibility |
 |---|---|
 | `app_core/prompts.py` | Single `SYSTEM_PROMPT`, four prompt modes, output parser |
