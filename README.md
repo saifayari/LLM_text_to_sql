@@ -209,6 +209,26 @@ What it does:
 The test set is never used in training. `dataset_info.json` stores a
 fingerprint so an accidental change is visible.
 
+For a larger held-out evaluation, `data/make_large_test.py` takes the next N
+examples from the same deterministic shuffle while excluding every source index
+already used by train/validation/test:
+
+```powershell
+# .venv-train
+python data/make_large_test.py --size 1000
+# writes data/processed/test_large.jsonl
+```
+
+Then point the evaluator at it:
+
+```powershell
+# .venv-app (GGUF) or .venv-train (HF)
+python eval/evaluate.py --configs fine_tuned_zero_shot --model-kind gguf `
+  --gguf-model out/gguf/qwen2.5-coder-1.5b-sql-q4_k_m.gguf `
+  --test-file data/processed/test_large.jsonl --max-examples 1000 `
+  --results-dir results/large_test_1000
+```
+
 ### Synthetic databases for execution accuracy
 
 `data/fake_db.py` builds an in-memory SQLite database from the `CREATE TABLE`
