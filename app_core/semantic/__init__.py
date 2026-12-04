@@ -1,10 +1,20 @@
-"""Semantic metadata, schema linking and compact prompt context.
+"""Semantic metadata, schema linking, clarification and compact prompt context.
 
-The metadata model is independent of prompting. Schema linking and context
-building are deterministic, local and opt-in; the original prompt path is
-unchanged when no semantic context is supplied.
+The metadata model is independent of prompting. Schema linking, clarification
+and context building are deterministic, local and opt-in; the original prompt
+path is unchanged when no semantic context is supplied.
 """
 
+from app_core.semantic.clarification import (
+    ClarificationOption,
+    ClarificationRequest,
+    ClarificationResolution,
+    ClarificationResult,
+    apply_clarification,
+    build_clarification_context,
+    detect_clarifications,
+    resolve_clarification,
+)
 from app_core.semantic.context import build_semantic_context, context_terms
 from app_core.semantic.linking import (
     LinkedSchema,
@@ -33,6 +43,10 @@ __all__ = [
     "AmbiguityOption",
     "AmbiguityRule",
     "BusinessDefinition",
+    "ClarificationOption",
+    "ClarificationRequest",
+    "ClarificationResolution",
+    "ClarificationResult",
     "ColumnMetadata",
     "LinkedSchema",
     "LinkerConfig",
@@ -42,10 +56,14 @@ __all__ = [
     "SchemaLinker",
     "SemanticMetadata",
     "TableMetadata",
+    "apply_clarification",
+    "build_clarification_context",
     "build_semantic_context",
     "context_terms",
+    "detect_clarifications",
     "empty_metadata",
     "link_schema",
+    "resolve_clarification",
     "load_metadata",
     "metadata_from_dict",
     "normalize_term",

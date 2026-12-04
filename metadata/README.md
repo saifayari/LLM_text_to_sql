@@ -121,6 +121,26 @@ order data. The demo metadata uses a schema-appropriate `top_supplier` rule
 instead. An ambiguity rule is not a business definition: it records that a
 question needs clarification until a documented definition resolves it.
 
+## Clarification
+
+The clarification layer is deterministic and model-free:
+
+```python
+from app_core.semantic import detect_clarifications, resolve_clarification
+
+result = detect_clarifications(question, metadata)
+if result.needs_clarification:
+    request = result.first_unresolved
+    resolution = resolve_clarification(question, request, selection)
+    context += "\n\n" + resolution.context
+```
+
+A request is already resolved when the question contains one of the option
+labels or a synonym of the option's business definition. Unresolved questions
+are never silently assigned a default meaning. If an option points to a missing
+business definition, detection reports a warning and the option remains
+selectable but carries no invented definition.
+
 ## Validation
 
 ```python

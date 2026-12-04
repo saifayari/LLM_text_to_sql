@@ -381,15 +381,36 @@ Linking is deliberately conservative:
   non-blocking; structural validation and read-only execution remain the hard
   safeguards.
 
+**Clarification.** Metadata ambiguity rules are checked deterministically before
+generation:
+
+```python
+from app_core.semantic import detect_clarifications, resolve_clarification
+
+clarification = detect_clarifications(question, metadata)
+if clarification.needs_clarification:
+    request = clarification.first_unresolved
+    # The UI presents request.question and request.options.
+    resolution = resolve_clarification(question, request, selection)
+    context += "\n\n" + resolution.context
+```
+
+A question that already contains a documented interpretation, such as
+*“best supplier by total inventory value”*, is marked resolved instead of asking
+again. Unresolved questions are never silently assigned a default meaning.
+Selected options carry their business definition, required tables/columns and
+documentation expression into the prompt context. Stale option definitions
+produce warnings rather than crashing.
+
 Run the semantic tests with:
 
 ```powershell
 # .venv-train
-python -m pytest tests/test_semantic_metadata.py tests/test_schema_linking.py -q
+python -m pytest tests/test_semantic_metadata.py tests/test_schema_linking.py tests/test_clarification.py -q
 ```
 
-Clarification and Streamlit integration are later phases; the app workflow is
-not wired to semantic context yet.
+Clarification is available in the core API. Streamlit integration is a later
+phase; the app workflow is not wired to semantic context or clarification yet.
 
 ### Local GGUF inference (Phase 2)
 
