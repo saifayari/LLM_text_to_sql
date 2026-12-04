@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -107,3 +109,42 @@ def test_generation_failure_raises_inference_error() -> None:
 
     with pytest.raises(InferenceError):
         generate_sql(SCHEMA, "q", "zero_shot", model=Boom())
+
+
+def test_concurrent_generation_is_serialized() -> None:
+    """llama.cpp must never be called from two threads at once."""
+
+    class SlowModel:
+        def __init__(self) -> None:
+            self.active = 0
+            self.max_active = 0
+            self._guard = threading.Lock()
+
+        def create_chat_completion(self, **kwargs):  # type: ignore[no-untyped-def]
+            with self._guard:
+                self.active += 1
+                self.max_active = max(self.max_active, self.active)
+            time.sleep(0.1)
+            with self._guard:
+                self.active -= 1
+            return {"choices": [{"message": {"content": "SELECT 1"}}]}
+
+    model = SlowModel()
+    barrier = threading.Barrier(2)
+    errors: list[BaseException] = []
+
+    def worker() -> None:
+        try:
+            barrier.wait()
+            generate_sql(SCHEMA, "q", "zero_shot", model=model)
+        except BaseException as exc:  # pragma: no cover - defensive
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=5)
+
+    assert not errors
+    assert model.max_active == 1

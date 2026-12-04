@@ -9,6 +9,7 @@ at import time.
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,12 @@ from app_core.prompts import (
 )
 
 ModelLike = Any
+
+# ``llama_cpp.Llama`` is not thread-safe.  Streamlit can run several sessions
+# in parallel, all sharing the cached model, so generation and loading must be
+# serialized.  Without this lock concurrent calls corrupt the ggml graph and
+# crash the whole Python process with an access violation.
+_MODEL_LOCK = threading.RLock()
 
 
 class InferenceError(RuntimeError):
@@ -107,7 +114,8 @@ def load_model(
         kwargs["chat_format"] = chat_format
 
     try:
-        return Llama(**kwargs)
+        with _MODEL_LOCK:
+            return Llama(**kwargs)
     except Exception as exc:
         raise ModelLoadingError(f"failed to load GGUF model {path}: {exc}") from exc
 
@@ -151,16 +159,19 @@ def _call_model(model: ModelLike, messages: list[dict[str, str]], config: Genera
     }
 
     if hasattr(model, "create_chat_completion"):
-        try:
-            completion = model.create_chat_completion(**kwargs)
-        except TypeError:
-            # Some fakes / older builds do not accept `seed`.
-            kwargs.pop("seed", None)
-            completion = model.create_chat_completion(**kwargs)
+        with _MODEL_LOCK:
+            try:
+                completion = model.create_chat_completion(**kwargs)
+            except TypeError:
+                # Some fakes / older builds do not accept `seed`.
+                kwargs.pop("seed", None)
+                completion = model.create_chat_completion(**kwargs)
         return _completion_text(completion)
 
     if callable(model):
-        return _completion_text(model(**kwargs))
+        with _MODEL_LOCK:
+            completion = model(**kwargs)
+        return _completion_text(completion)
 
     raise InferenceError("model must provide create_chat_completion or be callable")
 
