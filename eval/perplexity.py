@@ -175,7 +175,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--config", default=str(ROOT / "config" / "train.yaml"))
     parser.add_argument("--test-file", default=str(ROOT / "data" / "processed" / "test.jsonl"))
     parser.add_argument("--base-model", default=BASE_MODEL)
-    parser.add_argument("--fine-tuned-model", default=str(ROOT / "out" / "qwen2.5-coder-1.5b-sql-merged"))
+    parser.add_argument(
+        "--fine-tuned-model", default=str(ROOT / "out" / "qwen2.5-coder-1.5b-sql-merged")
+    )
     parser.add_argument("--results-dir", default=str(ROOT / "results"))
     parser.add_argument("--max-examples", type=int, default=300)
     parser.add_argument("--max-length", type=int, default=384)
@@ -248,7 +250,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     csv_path = results_dir / "perplexity.csv"
     with csv_path.open("w", encoding="utf-8", newline="") as handle:
-        fieldnames = ["role", "model", "n_examples", "n_tokens", "mean_nll", "perplexity", "max_length", "dtype"]
+        fieldnames = [
+            "role",
+            "model",
+            "n_examples",
+            "n_tokens",
+            "mean_nll",
+            "perplexity",
+            "max_length",
+            "dtype",
+        ]
         writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         for row in results:

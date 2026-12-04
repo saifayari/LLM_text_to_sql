@@ -157,9 +157,7 @@ class LinkedSchema:
             "question": self.question,
             "tables": list(self.tables),
             "columns": {key: list(value) for key, value in self.columns.items()},
-            "matched_columns": {
-                key: list(value) for key, value in self.matched_columns.items()
-            },
+            "matched_columns": {key: list(value) for key, value in self.matched_columns.items()},
             "relationships": [item.to_dict() for item in self.relationships],
             "matched_terms": list(self.matched_terms),
             "matched_definitions": list(self.matched_definitions),
@@ -197,11 +195,7 @@ def _all_tokens(text: str) -> tuple[str, ...]:
 
 
 def _tokens(text: str) -> tuple[str, ...]:
-    return tuple(
-        token
-        for token in _all_tokens(text)
-        if token and token not in _STOPWORDS
-    )
+    return tuple(token for token in _all_tokens(text) if token and token not in _STOPWORDS)
 
 
 def _phrase_in(question: str, term: str) -> bool:
@@ -252,9 +246,7 @@ def _match_weight(
 
     term_tokens = term.tokens
     question_keys = {_token_key(token) for token in question_tokens}
-    if len(term_tokens) > 1 and all(
-        _token_key(token) in question_keys for token in term_tokens
-    ):
+    if len(term_tokens) > 1 and all(_token_key(token) in question_keys for token in term_tokens):
         return 0.85, "partial"
 
     if len(term_tokens) == 1 and _token_key(term_tokens[0]) in question_keys:
@@ -509,9 +501,7 @@ def _build_relationships(
     specs_by_name = {normalize_identifier(spec.name): spec for spec in specs}
     relationships: list[RelationshipMetadata] = []
     seen: set[frozenset[tuple[str, str]]] = set()
-    adjacency: dict[str, set[str]] = {
-        normalize_identifier(spec.name): set() for spec in specs
-    }
+    adjacency: dict[str, set[str]] = {normalize_identifier(spec.name): set() for spec in specs}
 
     def add_relationship(relationship: RelationshipMetadata) -> None:
         from_table = _actual_table_name(relationship.from_table, specs_by_name)
@@ -532,8 +522,7 @@ def _build_relationships(
             return
         seen.add(key)
         join_condition = relationship.join_condition or (
-            f"{from_table}.{relationship.from_column} = "
-            f"{to_table}.{relationship.to_column}"
+            f"{from_table}.{relationship.from_column} = {to_table}.{relationship.to_column}"
         )
         relationships.append(
             RelationshipMetadata(
@@ -767,9 +756,7 @@ class SchemaLinker:
         optional_tables = {
             table_key
             for table_key, score in table_scores.items()
-            if score >= threshold
-            and table_key in specs_by_name
-            and table_key in strong_tables
+            if score >= threshold and table_key in specs_by_name and table_key in strong_tables
         }
         must_include = {
             table_key
@@ -794,8 +781,7 @@ class SchemaLinker:
                 relationships=relationships,
                 reason="explicitly matched tables exceed max_tables",
                 warnings=(
-                    "Explicitly matched tables exceed the configured limit; "
-                    "using the full schema.",
+                    "Explicitly matched tables exceed the configured limit; using the full schema.",
                 ),
             )
 
@@ -810,9 +796,7 @@ class SchemaLinker:
         remaining = self.config.max_tables - len(ordered_must)
         selected = ordered_must + ordered_optional[:remaining]
         if len(ordered_optional) > remaining:
-            warnings.append(
-                f"Schema linking kept the top {self.config.max_tables} tables."
-            )
+            warnings.append(f"Schema linking kept the top {self.config.max_tables} tables.")
 
         if len(selected) > 1:
             expanded = set(selected)
@@ -850,8 +834,7 @@ class SchemaLinker:
         ]
 
         columns = {
-            spec.name: tuple(column.name for column in spec.columns)
-            for spec in selected_specs
+            spec.name: tuple(column.name for column in spec.columns) for spec in selected_specs
         }
         matched_columns: dict[str, tuple[str, ...]] = {}
         for spec in selected_specs:

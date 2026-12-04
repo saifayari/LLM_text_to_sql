@@ -78,7 +78,13 @@ def test_retry_on_execution_error() -> None:
 
     def flaky_execute(sql: str, schema: str, **kwargs: Any) -> ExecutionResult:
         if attempts["n"] == 1:
-            raise UnsafeSQLError(type("V", (), {"reason": "no such column", "hallucinated_identifiers": [], "sql": sql})())
+            raise UnsafeSQLError(
+                type(
+                    "V",
+                    (),
+                    {"reason": "no such column", "hallucinated_identifiers": [], "sql": sql},
+                )()
+            )
         return _execution(sql, schema, **kwargs)
 
     result = run_with_retry(

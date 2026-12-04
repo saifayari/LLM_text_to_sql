@@ -87,10 +87,16 @@ def _is_syntactically_valid_single_select(sql: str) -> bool:
     if not sql or sql.strip().upper() == UNANSWERABLE:
         return False
     try:
-        statements = [s for s in sqlglot.parse(sql, read="sqlite") if s is not None and not isinstance(s, exp.Semicolon)]
+        statements = [
+            s
+            for s in sqlglot.parse(sql, read="sqlite")
+            if s is not None and not isinstance(s, exp.Semicolon)
+        ]
     except Exception:
         return False
-    return len(statements) == 1 and isinstance(statements[0], (exp.Select, exp.Union, exp.Except, exp.Intersect))
+    return len(statements) == 1 and isinstance(
+        statements[0], (exp.Select, exp.Union, exp.Except, exp.Intersect)
+    )
 
 
 def classify_failure(record: dict[str, Any]) -> str:
@@ -134,7 +140,11 @@ def classify_failure(record: dict[str, Any]) -> str:
 
     # hallucinated table in predicted not in schema
     if schema and _references_unknown_table(predicted, schema):
-        return "wrong_table" if _tables(predicted) - _schema_tables(schema) else "hallucinated_identifier"
+        return (
+            "wrong_table"
+            if _tables(predicted) - _schema_tables(schema)
+            else "hallucinated_identifier"
+        )
 
     if _agg_signature(p) != _agg_signature(g):
         return "wrong_aggregation"
@@ -323,23 +333,35 @@ def _run_questions(
             row.update({"predicted_sql": None, "status": "TODO", "note": "no local model provided"})
         else:
             try:
-                sql = generate_sql(schema, question, mode, model=model, config=GenerationConfig(max_tokens=256, temperature=0.0))
+                sql = generate_sql(
+                    schema,
+                    question,
+                    mode,
+                    model=model,
+                    config=GenerationConfig(max_tokens=256, temperature=0.0),
+                )
                 verdict = check_sql(sql, schema) if sql.strip().upper() != UNANSWERABLE else None
                 executable = False
                 if verdict and verdict.ok:
                     try:
-                        execute_readonly(sql, schema, timeout_seconds=2.0, row_cap=100, hint_sql=schema)
+                        execute_readonly(
+                            sql, schema, timeout_seconds=2.0, row_cap=100, hint_sql=schema
+                        )
                         executable = True
                     except Exception:
                         executable = False
-                row.update({
-                    "predicted_sql": sql,
-                    "status": "ok",
-                    "safe_sql": verdict.ok if verdict else False,
-                    "executable": executable,
-                    "unanswerable": sql.strip().upper() == UNANSWERABLE,
-                    "hallucinated_identifiers": verdict.hallucinated_identifiers if verdict else [],
-                })
+                row.update(
+                    {
+                        "predicted_sql": sql,
+                        "status": "ok",
+                        "safe_sql": verdict.ok if verdict else False,
+                        "executable": executable,
+                        "unanswerable": sql.strip().upper() == UNANSWERABLE,
+                        "hallucinated_identifiers": verdict.hallucinated_identifiers
+                        if verdict
+                        else [],
+                    }
+                )
             except Exception as exc:
                 row.update({"predicted_sql": None, "status": "error", "error": str(exc)})
         outputs.append(row)
@@ -352,23 +374,35 @@ def _load_optional_model(args: argparse.Namespace) -> Any | None:
             return None
         from app_core.inference import load_model
 
-        return load_model(args.gguf_model, n_ctx=args.n_ctx, n_threads=args.n_threads, n_gpu_layers=0)
+        return load_model(
+            args.gguf_model, n_ctx=args.n_ctx, n_threads=args.n_threads, n_gpu_layers=0
+        )
     if not args.model:
         return None
-    return HFChatModel(args.model, device=args.device, dtype=args.dtype, max_input_tokens=args.n_ctx)
+    return HFChatModel(
+        args.model, device=args.device, dtype=args.dtype, max_input_tokens=args.n_ctx
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point. `.venv-train`; local model optional for ambiguity/French."""
-    parser = argparse.ArgumentParser(description="Error taxonomy + hallucination + ambiguity + French.")
+    parser = argparse.ArgumentParser(
+        description="Error taxonomy + hallucination + ambiguity + French."
+    )
     parser.add_argument("--config", default=str(ROOT / "config" / "train.yaml"))
-    parser.add_argument("--predictions", default=str(ROOT / "results" / "fine_tuned_zero_shot_predictions.jsonl"))
+    parser.add_argument(
+        "--predictions", default=str(ROOT / "results" / "fine_tuned_zero_shot_predictions.jsonl")
+    )
     parser.add_argument("--results-dir", default=str(ROOT / "results"))
     parser.add_argument("--config-name", default=None)
-    parser.add_argument("--model", default=None, help="Optional local HF model for ambiguity/French.")
+    parser.add_argument(
+        "--model", default=None, help="Optional local HF model for ambiguity/French."
+    )
     parser.add_argument("--model-kind", choices=["hf", "gguf"], default="hf")
     parser.add_argument("--gguf-model", default=None)
-    parser.add_argument("--mode", default="finetuned", choices=["zero_shot", "few_shot", "cot", "finetuned"])
+    parser.add_argument(
+        "--mode", default="finetuned", choices=["zero_shot", "few_shot", "cot", "finetuned"]
+    )
     parser.add_argument("--n-ctx", type=int, default=2048)
     parser.add_argument("--n-threads", type=int, default=None)
     parser.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
@@ -380,7 +414,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not predictions_path.is_absolute():
         predictions_path = ROOT / predictions_path
     if not predictions_path.exists():
-        raise FileNotFoundError(f"predictions not found: {predictions_path}. Run eval/evaluate.py first.")
+        raise FileNotFoundError(
+            f"predictions not found: {predictions_path}. Run eval/evaluate.py first."
+        )
 
     records = _read_jsonl(predictions_path)
     if args.max_examples is not None:
@@ -406,22 +442,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         counts[category] += 1
         if category in {"hallucinated_identifier", "wrong_table", "wrong_column"}:
             hallucinated += 1
-        failures.append(FailureExample(
-            id=str(record.get("id") or ""),
-            category=category,
-            question=str(record.get("question") or ""),
-            gold_sql=str(record.get("gold_sql") or record.get("answer") or ""),
-            predicted_sql=str(record.get("predicted_sql") or ""),
-            reason=str(record.get("error") or record.get("reason") or ""),
-        ))
+        failures.append(
+            FailureExample(
+                id=str(record.get("id") or ""),
+                category=category,
+                question=str(record.get("question") or ""),
+                gold_sql=str(record.get("gold_sql") or record.get("answer") or ""),
+                predicted_sql=str(record.get("predicted_sql") or ""),
+                reason=str(record.get("error") or record.get("reason") or ""),
+            )
+        )
 
     taxonomy = {category: counts.get(category, 0) for category in CATEGORIES}
     hallucination_rate = (hallucinated / total) if total else None
     error_rate = (incorrect / total) if total else None
 
     model = _load_optional_model(args)
-    ambiguity_outputs = _run_questions(model=model, schema=AMBIGUITY_SCHEMA, questions=AMBIGUOUS_QUESTIONS, mode=args.mode)
-    french_outputs = _run_questions(model=model, schema=FRENCH_SCHEMA, questions=FRENCH_QUESTIONS, mode=args.mode)
+    ambiguity_outputs = _run_questions(
+        model=model, schema=AMBIGUITY_SCHEMA, questions=AMBIGUOUS_QUESTIONS, mode=args.mode
+    )
+    french_outputs = _run_questions(
+        model=model, schema=FRENCH_SCHEMA, questions=FRENCH_QUESTIONS, mode=args.mode
+    )
 
     ten_examples = [f.to_dict() for f in failures[:10]]
 
@@ -472,13 +514,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             writer.writerow([category, taxonomy[category]])
 
     ten_path = results_dir / f"error_examples_10_{config_name}.json"
-    ten_path.write_text(json.dumps(ten_examples, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    ten_path.write_text(
+        json.dumps(ten_examples, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
     (results_dir / f"ambiguity_test_{config_name}.json").write_text(
         json.dumps(payload["ambiguity_test"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     (results_dir / f"french_test_{config_name}.json").write_text(
-        json.dumps(payload["multilingual_test"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        json.dumps(payload["multilingual_test"], indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
     )
     (results_dir / f"limits_bias_{config_name}.md").write_text(limits_bias, encoding="utf-8")
 
@@ -492,7 +537,9 @@ def _fmt(value: Any) -> str:
     return "TODO" if value is None else f"{value:.3f}"
 
 
-def _limits_bias_markdown(*, config_name: str, total: int, incorrect: int, hallucinated: int, taxonomy: dict[str, int]) -> str:
+def _limits_bias_markdown(
+    *, config_name: str, total: int, incorrect: int, hallucinated: int, taxonomy: dict[str, int]
+) -> str:
     lines = [
         f"# Limits, hallucinations and bias — {config_name}",
         "",

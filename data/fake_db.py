@@ -69,7 +69,14 @@ _PRODUCT_POOL = ("Laptop", "Phone", "Tablet", "Monitor", "Keyboard", "Mouse")
 # Demo-only inventory values. Keeping this separate preserves the exact
 # synthetic rows used by the evaluation splits.
 _INVENTORY_POOL = ("Laptop", "Phone", "PC", "Monitor", "Keyboard", "Mouse")
-_COMPANY_POOL = ("Acme Supply", "Northwind Traders", "Globex", "Initech", "Umbrella", "Stark Industries")
+_COMPANY_POOL = (
+    "Acme Supply",
+    "Northwind Traders",
+    "Globex",
+    "Initech",
+    "Umbrella",
+    "Stark Industries",
+)
 _STATUS_POOL = ("active", "inactive", "pending", "closed", "open", "cancelled")
 _DEPARTMENT_POOL = ("Sales", "Engineering", "HR", "Finance", "Support", "Marketing")
 _GENERIC_POOL = ("alpha", "beta", "gamma", "delta", "epsilon", "zeta")
@@ -87,7 +94,9 @@ def _type_kind(type_name: str) -> str:
         return "date"
     if base in _INT_HINTS or "INT" in base:
         return "int"
-    if base in _REAL_HINTS or any(hint in base for hint in ("REAL", "FLOA", "DOUB", "DEC", "NUMERIC")):
+    if base in _REAL_HINTS or any(
+        hint in base for hint in ("REAL", "FLOA", "DOUB", "DEC", "NUMERIC")
+    ):
         return "real"
     if base in _TEXT_HINTS or any(hint in base for hint in ("CHAR", "CLOB", "TEXT", "STRING")):
         return "text"
@@ -110,7 +119,11 @@ def _parse_column(column: exp.ColumnDef) -> ColumnSpec:
     references: tuple[str, str] | None = None
 
     for constraint in column.args.get("constraints") or []:
-        inner = constraint.args.get("kind") if isinstance(constraint, exp.ColumnConstraint) else constraint
+        inner = (
+            constraint.args.get("kind")
+            if isinstance(constraint, exp.ColumnConstraint)
+            else constraint
+        )
         if isinstance(inner, exp.NotNullColumnConstraint):
             nullable = False
         elif isinstance(inner, exp.PrimaryKeyColumnConstraint):
@@ -601,7 +614,6 @@ def _primary_key_pool(column: ColumnSpec, hints: Sequence[Any], rows: int) -> li
         counter += 1
 
     return pool[:rows]
-
 
 
 def _value_for(

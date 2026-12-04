@@ -106,9 +106,7 @@ def test_parse_sql_first_statement_only() -> None:
 
 def test_parse_cot_only_uses_sql_block() -> None:
     text = (
-        "<reasoning>we need names</reasoning>\n"
-        "<sql>SELECT name FROM users;</sql>\n"
-        "trailing prose"
+        "<reasoning>we need names</reasoning>\n<sql>SELECT name FROM users;</sql>\ntrailing prose"
     )
     assert parse_sql_output(text, mode="cot") == "SELECT name FROM users"
 

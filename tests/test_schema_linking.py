@@ -104,9 +104,7 @@ def test_business_definition_links_required_columns(demo_metadata) -> None:
     assert not linked.fallback
     assert linked.tables == ("inv_detail",)
     assert "inventory_value" in linked.matched_definitions
-    assert {"quantity", "unit_price"}.issubset(
-        set(linked.matched_columns["inv_detail"])
-    )
+    assert {"quantity", "unit_price"}.issubset(set(linked.matched_columns["inv_detail"]))
 
 
 def test_supplier_question_keeps_join_table_and_relationship(demo_metadata) -> None:

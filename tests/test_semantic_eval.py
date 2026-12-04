@@ -45,8 +45,8 @@ def test_write_semantic_eval_writes_under_output_dir_without_overwriting_inputs(
         "summary.md",
     }
     assert (out / "semantic_eval.json").exists()
-    assert (out / "summary.csv").read_text(encoding="utf-8").splitlines()[0].startswith(
-        "component,"
+    assert (
+        (out / "summary.csv").read_text(encoding="utf-8").splitlines()[0].startswith("component,")
     )
     assert len((out / "cases.jsonl").read_text(encoding="utf-8").splitlines()) == payload["n"]
     markdown = (out / "summary.md").read_text(encoding="utf-8")

@@ -139,8 +139,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Merge QLoRA adapter on CPU -> fp16 HF folder.")
     parser.add_argument("--config", default=str(ROOT / "config" / "train.yaml"))
     parser.add_argument("--base-model", default=None)
-    parser.add_argument("--adapter", default=None, help="LoRA adapter dir (default: training.output_dir/final).")
-    parser.add_argument("--merged-dir", default=None, help="Output HF dir (default: merge.merged_dir).")
+    parser.add_argument(
+        "--adapter", default=None, help="LoRA adapter dir (default: training.output_dir/final)."
+    )
+    parser.add_argument(
+        "--merged-dir", default=None, help="Output HF dir (default: merge.merged_dir)."
+    )
     args = parser.parse_args(argv)
 
     config = _load_yaml(args.config)

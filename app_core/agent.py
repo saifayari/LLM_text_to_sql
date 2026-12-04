@@ -114,9 +114,7 @@ def _feedback_rejection(verdict: GuardrailResult) -> str:
         )
     if verdict.sql:
         parts.append(f"Previous SQL: {verdict.sql}")
-    parts.append(
-        "Use only tables/columns in the schema. Output ONLY one safe SQLite SELECT query."
-    )
+    parts.append("Use only tables/columns in the schema. Output ONLY one safe SQLite SELECT query.")
     return " ".join(parts)
 
 
@@ -238,9 +236,7 @@ def run_with_retry(
             continue
 
         if sql.strip().upper() == UNANSWERABLE:
-            history.append(
-                Attempt(attempt=attempt_number, sql=sql, ok=False, reason=UNANSWERABLE)
-            )
+            history.append(Attempt(attempt=attempt_number, sql=sql, ok=False, reason=UNANSWERABLE))
             return RetryResult(
                 ok=False,
                 sql=sql,

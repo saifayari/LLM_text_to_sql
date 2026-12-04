@@ -608,8 +608,7 @@ def _render_clarification(result: AskResult) -> None:
         options,
         key=f"clarification_choice_{request.rule}",
         help=(
-            "The selection is passed to the model as context; it does not "
-            "bypass SQL validation."
+            "The selection is passed to the model as context; it does not bypass SQL validation."
         ),
     )
     with st.expander("What do these interpretations mean?", expanded=False):
@@ -688,9 +687,7 @@ def _render_semantic_trace(result: AskResult) -> None:
             st.markdown("**Advisory warnings**")
             for warning in result.semantic_warnings:
                 st.warning(warning)
-            st.caption(
-                "Semantic warnings are heuristic and are not a correctness guarantee."
-            )
+            st.caption("Semantic warnings are heuristic and are not a correctness guarantee.")
 
 
 def _render_metadata_explorer(
@@ -739,8 +736,7 @@ def _render_metadata_explorer(
 
 def _render_result(result: AskResult) -> None:
     clarification_pending = (
-        result.clarification is not None
-        and result.clarification.needs_clarification
+        result.clarification is not None and result.clarification.needs_clarification
     )
     if clarification_pending:
         status_class, status_label = "warn", "Clarification"
@@ -763,10 +759,7 @@ def _render_result(result: AskResult) -> None:
     if (
         result.error
         and (result.verdict is None or result.verdict.ok)
-        and not (
-            clarification_pending
-            and result.error.startswith("Clarification required")
-        )
+        and not (clarification_pending and result.error.startswith("Clarification required"))
     ):
         st.error(result.error)
 
@@ -877,8 +870,8 @@ def main() -> None:
             )
             st.markdown(
                 f'<div class="section-hint">Only tables and columns in this schema can be queried. '
-                f'Sandbox: {DEMO_ROWS_PER_TABLE:,} rows/table · results capped at '
-                f'{DEMO_ROW_CAP:,}.</div>',
+                f"Sandbox: {DEMO_ROWS_PER_TABLE:,} rows/table · results capped at "
+                f"{DEMO_ROW_CAP:,}.</div>",
                 unsafe_allow_html=True,
             )
             if semantic_metadata is not None:
@@ -973,7 +966,7 @@ def main() -> None:
 
     st.markdown(
         '<div class="app-footer">Runs locally <span class="sep">·</span> '
-        "SQL validated before execution <span class=\"sep\">·</span> "
+        'SQL validated before execution <span class="sep">·</span> '
         "Read-only sandbox</div>",
         unsafe_allow_html=True,
     )

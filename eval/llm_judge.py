@@ -128,7 +128,9 @@ def _completion_text(completion: Any) -> str:
     if content is None:
         return ""
     if isinstance(content, list):
-        return "".join(part.get("text", "") if isinstance(part, dict) else str(part) for part in content)
+        return "".join(
+            part.get("text", "") if isinstance(part, dict) else str(part) for part in content
+        )
     return str(content)
 
 
@@ -174,20 +176,27 @@ def _judge_one(model: Any, record: dict[str, Any], sample_index: int) -> JudgeVe
     predicted = str(record.get("predicted_sql") or "")
     messages = [
         {"role": "system", "content": JUDGE_SYSTEM_PROMPT},
-        {"role": "user", "content": JUDGE_USER_TEMPLATE.format(
-            schema=schema, question=question, gold_sql=gold, predicted_sql=predicted
-        )},
+        {
+            "role": "user",
+            "content": JUDGE_USER_TEMPLATE.format(
+                schema=schema, question=question, gold_sql=gold, predicted_sql=predicted
+            ),
+        },
     ]
     raw = _complete(model, messages)
     score, rationale = parse_judge_output(raw)
-    return JudgeVerdict(score=score, rationale=rationale, raw=raw, ok=score is not None, sample_index=sample_index)
+    return JudgeVerdict(
+        score=score, rationale=rationale, raw=raw, ok=score is not None, sample_index=sample_index
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point. `.venv-train` for HF, `.venv-app` for GGUF."""
     parser = argparse.ArgumentParser(description="Local LLM-as-a-judge, 1-5, 50 samples.")
     parser.add_argument("--config", default=str(ROOT / "config" / "train.yaml"))
-    parser.add_argument("--predictions", default=str(ROOT / "results" / "fine_tuned_zero_shot_predictions.jsonl"))
+    parser.add_argument(
+        "--predictions", default=str(ROOT / "results" / "fine_tuned_zero_shot_predictions.jsonl")
+    )
     parser.add_argument("--results-dir", default=str(ROOT / "results"))
     parser.add_argument("--judge-samples", type=int, default=50)
     parser.add_argument("--model-kind", choices=["hf", "gguf"], default="hf")
@@ -252,12 +261,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         writer = csv.DictWriter(handle, fieldnames=["sample_index", "score", "ok", "rationale"])
         writer.writeheader()
         for verdict in verdicts:
-            writer.writerow({
-                "sample_index": verdict.sample_index,
-                "score": verdict.score if verdict.score is not None else "",
-                "ok": verdict.ok,
-                "rationale": verdict.rationale,
-            })
+            writer.writerow(
+                {
+                    "sample_index": verdict.sample_index,
+                    "score": verdict.score if verdict.score is not None else "",
+                    "ok": verdict.ok,
+                    "rationale": verdict.rationale,
+                }
+            )
 
     md = (
         f"# Local LLM-as-a-judge\n\n"

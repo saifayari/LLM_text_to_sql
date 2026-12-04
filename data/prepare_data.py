@@ -255,7 +255,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     data_config = config.get("data") or {}
 
     train_size = args.train_size or int(data_config.get("train_pool_size", 4000))
-    val_ratio = args.val_ratio if args.val_ratio is not None else float(data_config.get("val_ratio", 0.05))
+    val_ratio = (
+        args.val_ratio if args.val_ratio is not None else float(data_config.get("val_ratio", 0.05))
+    )
     test_size = args.test_size or int(data_config.get("test_size", 300))
     seed = args.seed if args.seed is not None else int(config.get("seed", 42))
     local_file = args.local_file or data_config.get("local_file")
@@ -269,10 +271,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if test_path.exists() and not args.overwrite:
         existing_test = read_jsonl(test_path)
         fixed_test_indices = [int(record["source_index"]) for record in existing_test]
-        print(
-            f"[data] Re-using fixed test set: {test_path} "
-            f"({len(fixed_test_indices)} examples)"
-        )
+        print(f"[data] Re-using fixed test set: {test_path} ({len(fixed_test_indices)} examples)")
 
     print(f"[data] Loading {('local file ' + str(local_file)) if local_file else dataset_name} ...")
     examples = load_examples(dataset_name=dataset_name, local_file=local_file)

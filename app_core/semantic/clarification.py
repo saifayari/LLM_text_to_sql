@@ -39,9 +39,7 @@ class ClarificationOption:
             "label": self.label,
             "definition": self.definition,
             "resolved_definition": (
-                self.resolved_definition.to_dict()
-                if self.resolved_definition is not None
-                else None
+                self.resolved_definition.to_dict() if self.resolved_definition is not None else None
             ),
         }
 
@@ -72,9 +70,7 @@ class ClarificationRequest:
             "options": [option.to_dict() for option in self.options],
             "requires_definition": self.requires_definition,
             "resolved_option": (
-                self.resolved_option.to_dict()
-                if self.resolved_option is not None
-                else None
+                self.resolved_option.to_dict() if self.resolved_option is not None else None
             ),
             "needs_clarification": self.needs_clarification,
             "warnings": list(self.warnings),
@@ -109,9 +105,7 @@ class ClarificationResult:
             "requests": [request.to_dict() for request in self.requests],
             "needs_clarification": self.needs_clarification,
             "first_unresolved": (
-                self.first_unresolved.to_dict()
-                if self.first_unresolved is not None
-                else None
+                self.first_unresolved.to_dict() if self.first_unresolved is not None else None
             ),
             "warnings": list(self.warnings),
         }
@@ -177,11 +171,7 @@ def _matching_term(
     question_norm: str,
     question_tokens: tuple[str, ...],
 ) -> str | None:
-    matches = [
-        term
-        for term in rule.terms
-        if _term_present(question_norm, question_tokens, term)
-    ]
+    matches = [term for term in rule.terms if _term_present(question_norm, question_tokens, term)]
     if not matches:
         return None
     return max(matches, key=lambda term: len(normalize_term(term)))
@@ -226,8 +216,7 @@ def _resolved_option(
         return None, tuple(warnings)
     if len(matches) > 1:
         warnings.append(
-            "Multiple clarification options matched the question; using "
-            f"{matches[0].label!r}."
+            f"Multiple clarification options matched the question; using {matches[0].label!r}."
         )
     return matches[0], tuple(warnings)
 
@@ -271,9 +260,7 @@ def detect_clarifications(
                 ClarificationOption(
                     label=option.label,
                     definition=option.definition,
-                    resolved_definition=semantic.business_definition(
-                        option.definition
-                    ),
+                    resolved_definition=semantic.business_definition(option.definition),
                 )
                 for option in rule.options
             ),
@@ -306,8 +293,7 @@ def build_clarification_context(
     lines = [
         "Clarification:",
         f"- Ambiguity: {_one_line(request.question)}",
-        f"- Selected interpretation: {_one_line(option.label)} "
-        f"({_one_line(option.definition)})",
+        f"- Selected interpretation: {_one_line(option.label)} ({_one_line(option.definition)})",
     ]
     definition = option.resolved_definition
     if definition is None:
@@ -326,9 +312,7 @@ def build_clarification_context(
     if definition.required_columns:
         lines.append(
             "- Required columns: "
-            + ", ".join(
-                _one_line(item, limit=40) for item in definition.required_columns
-            )
+            + ", ".join(_one_line(item, limit=40) for item in definition.required_columns)
         )
     if definition.expression:
         lines.append(f"- Expression: {_one_line(definition.expression, limit=160)}")

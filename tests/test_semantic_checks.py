@@ -61,8 +61,7 @@ def test_definition_columns_used_do_not_warn() -> None:
     )
 
     result = check_semantic_sql(
-        "SELECT item_name, SUM(quantity * unit_price) AS total "
-        "FROM inv_detail GROUP BY item_name",
+        "SELECT item_name, SUM(quantity * unit_price) AS total FROM inv_detail GROUP BY item_name",
         linked,
         metadata,
     )

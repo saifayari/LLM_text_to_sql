@@ -197,10 +197,16 @@ def _training_arguments(config: dict[str, Any], output_dir: Path, args: argparse
         "output_dir": str(output_dir),
         "num_train_epochs": float(num_train_epochs),
         "max_steps": max_steps,
-        "per_device_train_batch_size": int(value("per_device_train_batch_size", "per_device_train_batch_size", 1)),
+        "per_device_train_batch_size": int(
+            value("per_device_train_batch_size", "per_device_train_batch_size", 1)
+        ),
         "per_device_eval_batch_size": int(train.get("per_device_eval_batch_size", 1)),
-        "gradient_accumulation_steps": int(value("gradient_accumulation_steps", "gradient_accumulation_steps", 16)),
-        "gradient_checkpointing": bool(value("gradient_checkpointing", "gradient_checkpointing", True)),
+        "gradient_accumulation_steps": int(
+            value("gradient_accumulation_steps", "gradient_accumulation_steps", 16)
+        ),
+        "gradient_checkpointing": bool(
+            value("gradient_checkpointing", "gradient_checkpointing", True)
+        ),
         "gradient_checkpointing_kwargs": {"use_reentrant": False},
         "learning_rate": float(value("learning_rate", "learning_rate", 0.0002)),
         "lr_scheduler_type": str(train.get("lr_scheduler_type", "cosine")),
@@ -288,7 +294,9 @@ def _latest_checkpoint(output_dir: Path) -> str | None:
     checkpoints = [
         child
         for child in output_dir.iterdir()
-        if child.is_dir() and child.name.startswith("checkpoint-") and child.name.removeprefix("checkpoint-").isdigit()
+        if child.is_dir()
+        and child.name.startswith("checkpoint-")
+        and child.name.removeprefix("checkpoint-").isdigit()
     ]
     if not checkpoints:
         return None
@@ -296,7 +304,9 @@ def _latest_checkpoint(output_dir: Path) -> str | None:
     return str(checkpoints[-1])
 
 
-def _resolve_resume(resume_flag: bool, resume_path: str | None, output_dir: Path, config_value: Any) -> str | None:
+def _resolve_resume(
+    resume_flag: bool, resume_path: str | None, output_dir: Path, config_value: Any
+) -> str | None:
     """Resolve --resume / --resume_from_checkpoint / config."""
     if resume_path:
         return resume_path
@@ -357,7 +367,9 @@ def train(args: argparse.Namespace) -> int:
     _set_seed(seed)
 
     model_name = args.model or _cfg(config, "model.base_model", BASE_MODEL)
-    output_dir = Path(args.output_dir or _cfg(config, "training.output_dir", "out/qwen2.5-coder-1.5b-sql-lora"))
+    output_dir = Path(
+        args.output_dir or _cfg(config, "training.output_dir", "out/qwen2.5-coder-1.5b-sql-lora")
+    )
     if not output_dir.is_absolute():
         output_dir = ROOT / output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -372,7 +384,9 @@ def train(args: argparse.Namespace) -> int:
     # hardware sanity + honest messages
     print(f"[train] model={model_name}")
     print(f"[train] output_dir={output_dir}")
-    print(f"[train] max_steps={args.max_steps if args.max_steps is not None else _cfg(config, 'training.max_steps', -1)}")
+    print(
+        f"[train] max_steps={args.max_steps if args.max_steps is not None else _cfg(config, 'training.max_steps', -1)}"
+    )
     print(f"[train] max_length={max_length}")
     if not torch.cuda.is_available():
         raise RuntimeError(
@@ -434,15 +448,17 @@ def train(args: argparse.Namespace) -> int:
             training_args.evaluation_strategy = "no"
 
     peft_config = _peft_config(config)
-    trainer = SFTTrainer(**_trainer_kwargs(
-        model=model,
-        tokenizer=tokenizer,
-        peft_config=peft_config,
-        train_dataset=train_dataset,
-        eval_dataset=eval_dataset,
-        training_args=training_args,
-        max_length=max_length,
-    ))
+    trainer = SFTTrainer(
+        **_trainer_kwargs(
+            model=model,
+            tokenizer=tokenizer,
+            peft_config=peft_config,
+            train_dataset=train_dataset,
+            eval_dataset=eval_dataset,
+            training_args=training_args,
+            max_length=max_length,
+        )
+    )
 
     preflight = _preflight_loss(trainer)
     print(f"[train] preflight loss={preflight:.6f}")
@@ -483,9 +499,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="QLoRA 4-bit fine-tuning for Text2SQL.")
     parser.add_argument("--config", default=str(ROOT / "config" / "train.yaml"))
-    parser.add_argument("--model", default=None, help=f"Base model. Default {BASE_MODEL}. Smoke: {SMOKE_MODEL}.")
-    parser.add_argument("--max_steps", type=int, default=None, help="Override training.max_steps. 200 for smoke test.")
-    parser.add_argument("--max_length", type=int, default=None, help="Override training.max_length (default 384).")
+    parser.add_argument(
+        "--model", default=None, help=f"Base model. Default {BASE_MODEL}. Smoke: {SMOKE_MODEL}."
+    )
+    parser.add_argument(
+        "--max_steps",
+        type=int,
+        default=None,
+        help="Override training.max_steps. 200 for smoke test.",
+    )
+    parser.add_argument(
+        "--max_length", type=int, default=None, help="Override training.max_length (default 384)."
+    )
     parser.add_argument("--output_dir", default=None)
     parser.add_argument("--data_dir", default=None)
     parser.add_argument("--train_file", default=None)
@@ -499,8 +524,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--save_steps", type=int, default=None)
     parser.add_argument("--eval_steps", type=int, default=None)
     parser.add_argument("--save_total_limit", type=int, default=2)
-    parser.add_argument("--resume", action="store_true", help="Resume from latest checkpoint in output_dir.")
-    parser.add_argument("--resume_from_checkpoint", default=None, help="Path to checkpoint-* or 'auto'.")
+    parser.add_argument(
+        "--resume", action="store_true", help="Resume from latest checkpoint in output_dir."
+    )
+    parser.add_argument(
+        "--resume_from_checkpoint", default=None, help="Path to checkpoint-* or 'auto'."
+    )
     args = parser.parse_args(argv)
 
     # normalize gradient_checkpointing CLI 1/0 -> bool

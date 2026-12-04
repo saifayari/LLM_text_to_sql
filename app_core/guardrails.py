@@ -456,7 +456,9 @@ def check_sql(sql: str, schema_sql: str) -> GuardrailResult:
     statement = statements[0]
 
     if isinstance(statement, exp.Command):
-        return GuardrailResult(False, f"unsupported statement: {statement.sql(dialect='sqlite')}", [], sql=sql_text)
+        return GuardrailResult(
+            False, f"unsupported statement: {statement.sql(dialect='sqlite')}", [], sql=sql_text
+        )
 
     if not isinstance(statement, _SELECT_ROOT_TYPES):
         return GuardrailResult(
@@ -487,9 +489,7 @@ def check_sql(sql: str, schema_sql: str) -> GuardrailResult:
 
     _literalize_quoted_columns(
         statement,
-        _known_identifier_names(
-            schema_map, cte_names, cte_columns, alias_map, output_aliases
-        ),
+        _known_identifier_names(schema_map, cte_names, cte_columns, alias_map, output_aliases),
     )
 
     hallucinated = _collect_unknown_identifiers(
@@ -618,9 +618,7 @@ def execute_readonly(
     except sqlite3.OperationalError as exc:
         message = str(exc).lower()
         if "interrupted" in message:
-            raise SQLiteTimeoutError(
-                f"query exceeded {timeout_seconds}s sandbox timeout"
-            ) from exc
+            raise SQLiteTimeoutError(f"query exceeded {timeout_seconds}s sandbox timeout") from exc
         raise SQLiteExecutionError(f"SQLite execution error: {exc}") from exc
     except sqlite3.Error as exc:
         raise SQLiteExecutionError(f"SQLite execution error: {exc}") from exc

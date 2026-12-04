@@ -71,7 +71,9 @@ def _completion_tokens(completion: Any, text: str) -> int:
     return max(1, len(text.split()))
 
 
-def _benchmark_generation(model: Any, messages: list[dict[str, str]], max_tokens: int) -> tuple[str, float, int, dict[str, Any]]:
+def _benchmark_generation(
+    model: Any, messages: list[dict[str, str]], max_tokens: int
+) -> tuple[str, float, int, dict[str, Any]]:
     started = time.perf_counter()
     completion = model.create_chat_completion(
         messages=messages,
@@ -102,18 +104,20 @@ def _execution_accuracy(
     # Reuse the Phase 3 scorer; local model only.
     metrics = []
     for record in records:
-        metrics.append(evaluate_example(
-            record=record,
-            model=model,
-            mode=mode,
-            generation=GenerationConfig(max_tokens=max_tokens, temperature=0.0, seed=seed),
-            agent=False,
-            max_retries=0,
-            timeout_seconds=timeout_seconds,
-            row_cap=row_cap,
-            rows_per_table=rows_per_table,
-            seed=seed,
-        ))
+        metrics.append(
+            evaluate_example(
+                record=record,
+                model=model,
+                mode=mode,
+                generation=GenerationConfig(max_tokens=max_tokens, temperature=0.0, seed=seed),
+                agent=False,
+                max_retries=0,
+                timeout_seconds=timeout_seconds,
+                row_cap=row_cap,
+                rows_per_table=rows_per_table,
+                seed=seed,
+            )
+        )
     correct = sum(1 for m in metrics if m.execution_accuracy)
     n = len(metrics)
     return {
@@ -121,7 +125,9 @@ def _execution_accuracy(
         "execution_accuracy": (correct / n) if n else None,
         "exact_match": (sum(1 for m in metrics if m.exact_match) / n) if n else None,
         "valid_sql_rate": (sum(1 for m in metrics if m.valid_sql) / n) if n else None,
-        "hallucinated_identifier_rate": (sum(1 for m in metrics if m.hallucinated_identifiers) / n) if n else None,
+        "hallucinated_identifier_rate": (sum(1 for m in metrics if m.hallucinated_identifiers) / n)
+        if n
+        else None,
     }
 
 
@@ -149,7 +155,9 @@ def _latency_throughput(
         if isinstance(completion, dict):
             usage = completion.get("usage") or {}
             timings = completion.get("timings") or {}
-            if isinstance(usage.get("completion_tokens"), int) or isinstance(timings.get("predicted_n"), int):
+            if isinstance(usage.get("completion_tokens"), int) or isinstance(
+                timings.get("predicted_n"), int
+            ):
                 approximate_tokens = False
 
     return {
@@ -174,12 +182,16 @@ def _fmt(value: Any) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point. `.venv-app`; local GGUF only; CPU."""
     parser = argparse.ArgumentParser(description="FP16 vs Q4_K_M GGUF benchmark.")
-    parser.add_argument("--fp16-model", required=True, help="fp16 GGUF (convert_hf_to_gguf --outtype f16).")
+    parser.add_argument(
+        "--fp16-model", required=True, help="fp16 GGUF (convert_hf_to_gguf --outtype f16)."
+    )
     parser.add_argument("--q4-model", required=True, help="Q4_K_M GGUF (llama-quantize Q4_K_M).")
     parser.add_argument("--test-file", default=str(ROOT / "data" / "processed" / "test.jsonl"))
     parser.add_argument("--results-dir", default=str(ROOT / "results"))
     parser.add_argument("--max-examples", type=int, default=50)
-    parser.add_argument("--mode", default="finetuned", choices=["zero_shot", "few_shot", "cot", "finetuned"])
+    parser.add_argument(
+        "--mode", default="finetuned", choices=["zero_shot", "few_shot", "cot", "finetuned"]
+    )
     parser.add_argument("--n-ctx", type=int, default=2048)
     parser.add_argument("--n-threads", type=int, default=None)
     parser.add_argument("--max-tokens", type=int, default=256)
@@ -208,7 +220,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         path = Path(model_path).expanduser()
         if not path.is_file():
             raise FileNotFoundError(f"{label} GGUF not found: {path}")
-        model = load_model(path, n_ctx=args.n_ctx, n_threads=args.n_threads, n_gpu_layers=0, verbose=False)
+        model = load_model(
+            path, n_ctx=args.n_ctx, n_threads=args.n_threads, n_gpu_layers=0, verbose=False
+        )
 
         speed = _latency_throughput(model=model, records=records, max_tokens=args.max_tokens)
         accuracy = {"n": len(records)}
@@ -224,25 +238,31 @@ def main(argv: Sequence[str] | None = None) -> int:
                 seed=args.seed,
             )
 
-        rows.append({
-            "quantization": label,
-            "model_path": str(path),
-            "size_bytes": file_size_bytes(path),
-            "size_mb": file_size_bytes(path) / (1024 * 1024),
-            "n_ctx": args.n_ctx,
-            "n_threads": args.n_threads,
-            "max_tokens": args.max_tokens,
-            "n_gpu_layers": 0,
-            **speed,
-            **accuracy,
-        })
-        print(f"[quant] {label}: size_mb={rows[-1]['size_mb']:.1f} tokens/s={_fmt(rows[-1]['tokens_per_second'])} exec={_fmt(rows[-1].get('execution_accuracy'))}")
+        rows.append(
+            {
+                "quantization": label,
+                "model_path": str(path),
+                "size_bytes": file_size_bytes(path),
+                "size_mb": file_size_bytes(path) / (1024 * 1024),
+                "n_ctx": args.n_ctx,
+                "n_threads": args.n_threads,
+                "max_tokens": args.max_tokens,
+                "n_gpu_layers": 0,
+                **speed,
+                **accuracy,
+            }
+        )
+        print(
+            f"[quant] {label}: size_mb={rows[-1]['size_mb']:.1f} tokens/s={_fmt(rows[-1]['tokens_per_second'])} exec={_fmt(rows[-1].get('execution_accuracy'))}"
+        )
 
     fp16 = next(r for r in rows if r["quantization"] == "FP16")
     q4 = next(r for r in rows if r["quantization"] == "Q4_K_M")
     payload = {
         "rows": rows,
-        "size_ratio_q4_vs_fp16": (q4["size_bytes"] / fp16["size_bytes"]) if fp16["size_bytes"] else None,
+        "size_ratio_q4_vs_fp16": (q4["size_bytes"] / fp16["size_bytes"])
+        if fp16["size_bytes"]
+        else None,
         "note": "No number is reported unless both GGUFs were actually run.",
     }
 
@@ -253,11 +273,25 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     csv_path = results_dir / "quantization_benchmark.csv"
     fieldnames = [
-        "quantization", "model_path", "size_bytes", "size_mb",
-        "mean_latency_ms", "median_latency_ms", "tokens_per_second",
-        "generated_tokens", "elapsed_seconds", "token_count_approximate",
-        "n", "execution_accuracy", "exact_match", "valid_sql_rate", "hallucinated_identifier_rate",
-        "n_ctx", "n_threads", "max_tokens", "n_gpu_layers",
+        "quantization",
+        "model_path",
+        "size_bytes",
+        "size_mb",
+        "mean_latency_ms",
+        "median_latency_ms",
+        "tokens_per_second",
+        "generated_tokens",
+        "elapsed_seconds",
+        "token_count_approximate",
+        "n",
+        "execution_accuracy",
+        "exact_match",
+        "valid_sql_rate",
+        "hallucinated_identifier_rate",
+        "n_ctx",
+        "n_threads",
+        "max_tokens",
+        "n_gpu_layers",
     ]
     with csv_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")

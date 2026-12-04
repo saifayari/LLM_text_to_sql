@@ -133,8 +133,7 @@ def _completion_text(completion: Any) -> str:
         return ""
     if isinstance(content, list):
         return "".join(
-            part.get("text", "") if isinstance(part, dict) else str(part)
-            for part in content
+            part.get("text", "") if isinstance(part, dict) else str(part) for part in content
         )
     return str(content)
 
@@ -230,9 +229,7 @@ def generate_sql(
 
     if model is None:
         if model_path is None:
-            raise ModelLoadingError(
-                "provide a loaded `model` or `model_path` to a local GGUF file"
-            )
+            raise ModelLoadingError("provide a loaded `model` or `model_path` to a local GGUF file")
         model = load_model(
             model_path,
             n_ctx=generation_config.n_ctx,

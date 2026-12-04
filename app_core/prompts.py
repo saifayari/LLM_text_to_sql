@@ -74,8 +74,7 @@ FEW_SHOT_EXAMPLES: tuple[dict[str, str], ...] = (
         ),
         "question": "What is the total order amount for each customer?",
         "sql": (
-            "SELECT customer_id, SUM(amount) AS total_amount "
-            "FROM orders GROUP BY customer_id;"
+            "SELECT customer_id, SUM(amount) AS total_amount FROM orders GROUP BY customer_id;"
         ),
     },
     {
@@ -144,9 +143,7 @@ def build_messages(
     schema_text = normalize_schema(schema)
     context = (extra_context or "").strip()
     if context:
-        schema_text = (
-            f"{schema_text}\n\n### Business context:\n{context}"
-        )
+        schema_text = f"{schema_text}\n\n### Business context:\n{context}"
     user_content = USER_TEMPLATE.format(
         schema=schema_text,
         question=question,

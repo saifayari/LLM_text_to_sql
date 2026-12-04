@@ -58,9 +58,7 @@ class ColumnMetadata:
             "business_meaning": self.business_meaning,
             "synonyms": list(self.synonyms),
             "sample_values": list(self.sample_values),
-            "value_aliases": {
-                key: list(values) for key, values in self.value_aliases.items()
-            },
+            "value_aliases": {key: list(values) for key, values in self.value_aliases.items()},
         }
 
 
@@ -80,9 +78,7 @@ class TableMetadata:
             "description": self.description,
             "purpose": self.purpose,
             "synonyms": list(self.synonyms),
-            "columns": {
-                column.name: column.to_dict() for column in self.columns.values()
-            },
+            "columns": {column.name: column.to_dict() for column in self.columns.values()},
         }
 
 
@@ -240,12 +236,9 @@ class SemanticMetadata:
             "tables": {table.name: table.to_dict() for table in self.tables.values()},
             "relationships": [item.to_dict() for item in self.relationships],
             "business_definitions": {
-                name: definition.to_dict()
-                for name, definition in self.business_definitions.items()
+                name: definition.to_dict() for name, definition in self.business_definitions.items()
             },
-            "ambiguities": {
-                name: rule.to_dict() for name, rule in self.ambiguities.items()
-            },
+            "ambiguities": {name: rule.to_dict() for name, rule in self.ambiguities.items()},
         }
 
 
@@ -578,9 +571,7 @@ def metadata_from_dict(
     if not isinstance(relationships_raw, (list, tuple)):
         raise MetadataError("relationships must be a list")
     for index, item in enumerate(relationships_raw):
-        relationships.append(
-            _relationship_from_dict(item, f"relationships[{index}]")
-        )
+        relationships.append(_relationship_from_dict(item, f"relationships[{index}]"))
 
     business_definitions: dict[str, BusinessDefinition] = {}
     for name, value in _table_items(
@@ -589,9 +580,7 @@ def metadata_from_dict(
     ):
         key = normalize_term(name)
         if key in business_definitions:
-            raise MetadataError(
-                f"business_definitions contains duplicate term {name!r}"
-            )
+            raise MetadataError(f"business_definitions contains duplicate term {name!r}")
         business_definitions[key] = _business_from_dict(
             value,
             name,
@@ -647,10 +636,7 @@ def _schema_map(schema: str) -> dict[str, set[str]]:
         raise MetadataError(f"could not import the schema parser: {exc}") from exc
 
     specs = parse_create_statements(schema)
-    return {
-        spec.name.lower(): {column.name.lower() for column in spec.columns}
-        for spec in specs
-    }
+    return {spec.name.lower(): {column.name.lower() for column in spec.columns} for spec in specs}
 
 
 def _column_is_known(

@@ -24,9 +24,9 @@ GOLD = "SELECT name FROM users;"
 def test_perplexity_fmt_and_example_text() -> None:
     assert _fmt(None) == "TODO"
     assert _example_text({"text": "hello"}, None) == "hello"
-    assert _example_text(
-        {"context": SCHEMA, "question": "q", "answer": GOLD}, None
-    ).startswith("<|im_start|>system\n")
+    assert _example_text({"context": SCHEMA, "question": "q", "answer": GOLD}, None).startswith(
+        "<|im_start|>system\n"
+    )
 
 
 def test_judge_parse() -> None:
@@ -45,19 +45,32 @@ def test_error_taxonomy() -> None:
     assert len(FRENCH_QUESTIONS) >= 5
 
     assert classify_failure({"execution_accuracy": True}) == "correct"
-    assert classify_failure({"predicted_sql": "UNANSWERABLE", "gold_sql": GOLD, "schema": SCHEMA}) == "unanswerable_misuse"
-    assert classify_failure({"predicted_sql": "SELECT FROM WHERE", "gold_sql": GOLD, "schema": SCHEMA}) == "syntax_error"
-    assert classify_failure({
-        "predicted_sql": "SELECT name FROM users; SELECT 1;",
-        "gold_sql": GOLD,
-        "schema": SCHEMA,
-    }) == "syntax_error"
-    assert classify_failure({
-        "predicted_sql": "SELECT secret FROM users;",
-        "gold_sql": GOLD,
-        "schema": SCHEMA,
-        "hallucinated_identifiers": ["secret"],
-    }) in {"hallucinated_identifier", "wrong_column"}
+    assert (
+        classify_failure({"predicted_sql": "UNANSWERABLE", "gold_sql": GOLD, "schema": SCHEMA})
+        == "unanswerable_misuse"
+    )
+    assert (
+        classify_failure({"predicted_sql": "SELECT FROM WHERE", "gold_sql": GOLD, "schema": SCHEMA})
+        == "syntax_error"
+    )
+    assert (
+        classify_failure(
+            {
+                "predicted_sql": "SELECT name FROM users; SELECT 1;",
+                "gold_sql": GOLD,
+                "schema": SCHEMA,
+            }
+        )
+        == "syntax_error"
+    )
+    assert classify_failure(
+        {
+            "predicted_sql": "SELECT secret FROM users;",
+            "gold_sql": GOLD,
+            "schema": SCHEMA,
+            "hallucinated_identifiers": ["secret"],
+        }
+    ) in {"hallucinated_identifier", "wrong_column"}
     assert _norm("SELECT   NAME FROM users;").lower().startswith("select name")
     assert _is_syntactically_valid_single_select(GOLD)
     assert not _is_syntactically_valid_single_select("SELECT 1; DROP TABLE users;")
@@ -76,12 +89,28 @@ def test_quant_helpers(tmp_path: Path) -> None:
 
 def test_write_summary_and_charts(tmp_path: Path) -> None:
     summaries = [
-        {"config": "base_zero_shot", "execution_accuracy": 0.1, "exact_match": 0.1, "valid_sql_rate": 0.5, "hallucinated_identifier_rate": 0.2, "n": 300},
-        {"config": "fine_tuned_zero_shot", "execution_accuracy": 0.4, "exact_match": 0.2, "valid_sql_rate": 0.8, "hallucinated_identifier_rate": 0.05, "n": 300},
+        {
+            "config": "base_zero_shot",
+            "execution_accuracy": 0.1,
+            "exact_match": 0.1,
+            "valid_sql_rate": 0.5,
+            "hallucinated_identifier_rate": 0.2,
+            "n": 300,
+        },
+        {
+            "config": "fine_tuned_zero_shot",
+            "execution_accuracy": 0.4,
+            "exact_match": 0.2,
+            "valid_sql_rate": 0.8,
+            "hallucinated_identifier_rate": 0.05,
+            "n": 300,
+        },
     ]
     csv_path = _write_summary(tmp_path, summaries)
     assert csv_path.exists() and csv_path.name == "summary.csv"
-    assert (tmp_path / "summary.csv").read_text(encoding="utf-8").splitlines()[0].startswith("config,")
+    assert (
+        (tmp_path / "summary.csv").read_text(encoding="utf-8").splitlines()[0].startswith("config,")
+    )
     charts = _write_charts(summaries, tmp_path)
     assert (charts / "execution_accuracy.png").exists()
     assert (charts / "summary.png").exists()

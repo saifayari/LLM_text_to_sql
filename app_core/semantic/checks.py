@@ -61,8 +61,7 @@ def _sql_identifiers(sql: str) -> tuple[set[str], set[str], bool]:
         if normalize_identifier(column.name) and normalize_identifier(column.name) != "*"
     }
     star = any(
-        normalize_identifier(column.name) == "*"
-        for column in statement.find_all(exp.Column)
+        normalize_identifier(column.name) == "*" for column in statement.find_all(exp.Column)
     ) or any(statement.find_all(exp.Star))
     return tables, columns, star
 
@@ -94,9 +93,7 @@ def check_semantic_sql(
         )
 
     warnings: list[str] = []
-    selected_tables = {
-        normalize_identifier(table) for table in (linked.tables if linked else ())
-    }
+    selected_tables = {normalize_identifier(table) for table in (linked.tables if linked else ())}
     if linked is not None and selected_tables and not linked.fallback:
         if not tables.intersection(selected_tables):
             warnings.append(

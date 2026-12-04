@@ -167,9 +167,7 @@ def test_invalid_metadata_structures_are_rejected() -> None:
         metadata_from_dict({"version": "1"})
 
     with pytest.raises(MetadataError, match="label"):
-        metadata_from_dict(
-            {"ambiguities": {"a": {"options": [{"definition": "x"}]}}}
-        )
+        metadata_from_dict({"ambiguities": {"a": {"options": [{"definition": "x"}]}}})
 
 
 def test_stale_metadata_returns_warnings_instead_of_crashing() -> None:

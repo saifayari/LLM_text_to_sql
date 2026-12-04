@@ -95,17 +95,11 @@ class AskResult:
             "attempts": self.attempts,
             "history": [attempt.to_dict() for attempt in self.history],
             "error": self.error,
-            "clarification": (
-                self.clarification.to_dict() if self.clarification else None
-            ),
+            "clarification": (self.clarification.to_dict() if self.clarification else None),
             "clarification_resolution": (
-                self.clarification_resolution.to_dict()
-                if self.clarification_resolution
-                else None
+                self.clarification_resolution.to_dict() if self.clarification_resolution else None
             ),
-            "linked_schema": (
-                self.linked_schema.to_dict() if self.linked_schema else None
-            ),
+            "linked_schema": (self.linked_schema.to_dict() if self.linked_schema else None),
             "semantic_context": self.semantic_context,
             "semantic_warnings": list(self.semantic_warnings),
         }
@@ -392,9 +386,7 @@ def ask(
                 extra_context=semantic_context or None,
             )
         except Exception as exc:  # defensive: never crash the UI
-            return finish(
-                AskResult(False, question, "", mode, error=f"Workflow failed: {exc}")
-            )
+            return finish(AskResult(False, question, "", mode, error=f"Workflow failed: {exc}"))
 
         sql = retry.sql
         if sql.strip().upper() == UNANSWERABLE:
@@ -412,9 +404,7 @@ def ask(
 
         verdict = validate(sql, schema) if sql.strip() else None
         if verdict is not None and verdict.ok:
-            semantic_warnings.extend(
-                check_semantic_sql(sql, linked_schema, metadata).warnings
-            )
+            semantic_warnings.extend(check_semantic_sql(sql, linked_schema, metadata).warnings)
         return finish(
             AskResult(
                 retry.ok,
@@ -451,13 +441,9 @@ def ask(
                 extra_context=semantic_context or None,
             )
     except InferenceError as exc:
-        return finish(
-            AskResult(False, question, "", mode, error=f"Generation failed: {exc}")
-        )
+        return finish(AskResult(False, question, "", mode, error=f"Generation failed: {exc}"))
     except Exception as exc:
-        return finish(
-            AskResult(False, question, "", mode, error=f"Generation failed: {exc}")
-        )
+        return finish(AskResult(False, question, "", mode, error=f"Generation failed: {exc}"))
 
     sql = (sql or "").strip()
     if sql.upper() == UNANSWERABLE:
@@ -491,9 +477,7 @@ def ask(
             )
         )
 
-    semantic_warnings.extend(
-        check_semantic_sql(sql, linked_schema, metadata).warnings
-    )
+    semantic_warnings.extend(check_semantic_sql(sql, linked_schema, metadata).warnings)
 
     try:
         execution = run_execution(

@@ -72,9 +72,7 @@ def main(argv: list[str] | None = None) -> int:
 
     remaining = [index for index in order if index not in used]
     if len(remaining) < args.size:
-        raise SystemExit(
-            f"only {len(remaining)} unused examples available; requested {args.size}"
-        )
+        raise SystemExit(f"only {len(remaining)} unused examples available; requested {args.size}")
 
     selected = remaining[: args.size]
     overlap = used.intersection(selected)
@@ -91,8 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         "size": written,
         "dataset_size": len(examples),
         "excluded_splits": {
-            name: len(_read_source_indices(processed / f"{name}.jsonl"))
-            for name in split_names
+            name: len(_read_source_indices(processed / f"{name}.jsonl")) for name in split_names
         },
         "output": str(output_path.relative_to(ROOT))
         if output_path.is_relative_to(ROOT)

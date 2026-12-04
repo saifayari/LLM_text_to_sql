@@ -59,8 +59,7 @@ def _column_line(
     details: list[str] = []
     if column.synonyms:
         details.append(
-            "synonyms: "
-            + ", ".join(_one_line(item, limit=40) for item in column.synonyms)
+            "synonyms: " + ", ".join(_one_line(item, limit=40) for item in column.synonyms)
         )
     samples = _sample_text(column, max_sample_values)
     if samples:
@@ -136,8 +135,7 @@ def build_semantic_context(
             table_lines.append(f"  Purpose: {_one_line(table.purpose)}")
         if table.synonyms:
             table_lines.append(
-                "  Synonyms: "
-                + ", ".join(_one_line(item, limit=40) for item in table.synonyms)
+                "  Synonyms: " + ", ".join(_one_line(item, limit=40) for item in table.synonyms)
             )
 
         for column_name in _columns_for_context(
@@ -149,7 +147,8 @@ def build_semantic_context(
             if column is None:
                 continue
             column_lines.append(
-                "  " + _column_line(
+                "  "
+                + _column_line(
                     column,
                     max_sample_values,
                     table_name=table_name,
@@ -175,21 +174,15 @@ def build_semantic_context(
             if definition.required_tables:
                 requirements.append(
                     "tables: "
-                    + ", ".join(
-                        _one_line(item, limit=40) for item in definition.required_tables
-                    )
+                    + ", ".join(_one_line(item, limit=40) for item in definition.required_tables)
                 )
             if definition.required_columns:
                 requirements.append(
                     "columns: "
-                    + ", ".join(
-                        _one_line(item, limit=40) for item in definition.required_columns
-                    )
+                    + ", ".join(_one_line(item, limit=40) for item in definition.required_columns)
                 )
             if definition.expression:
-                requirements.append(
-                    "expression: " + _one_line(definition.expression, limit=120)
-                )
+                requirements.append("expression: " + _one_line(definition.expression, limit=120))
             if requirements:
                 text += " [" + "; ".join(requirements) + "]"
             lines.append(text)

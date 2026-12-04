@@ -190,7 +190,9 @@ class HFChatModel:
         elif dtype == "float32":
             torch_dtype = torch.float32
         else:
-            raise ValueError("dtype must be auto/float16/float32; bf16 is not supported on GTX 1650")
+            raise ValueError(
+                "dtype must be auto/float16/float32; bf16 is not supported on GTX 1650"
+            )
 
         self.tokenizer = AutoTokenizer.from_pretrained(
             model_name_or_path,
@@ -482,6 +484,7 @@ def evaluate_example(
 
     try:
         if agent:
+
             def generate_fn(
                 s: str,
                 q: str,
@@ -637,7 +640,9 @@ def evaluate_example(
     )
 
 
-def summarize(config: EvalConfig, metrics: Sequence[ExampleMetrics], model_name: str) -> dict[str, Any]:
+def summarize(
+    config: EvalConfig, metrics: Sequence[ExampleMetrics], model_name: str
+) -> dict[str, Any]:
     """Aggregate per-example metrics; ``None`` when denominator is zero."""
     n = len(metrics)
     correct = sum(1 for item in metrics if item.execution_accuracy)
@@ -682,6 +687,7 @@ def _markdown_table(summaries: Sequence[dict[str, Any]]) -> str:
         "N",
     ]
     lines = ["| " + " | ".join(headers) + " |", "|" + "|".join(["---"] * len(headers)) + "|"]
+
     def _fmt(row: dict[str, Any], key: str) -> str:
         value = row.get(key)
         if value is None:
@@ -818,7 +824,9 @@ def _write_summary(results_dir: Path, summaries: Sequence[dict[str, Any]]) -> Pa
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description="Text2SQL evaluation (local models only).")
-    parser.add_argument("--config", default=str(ROOT / "config" / "train.yaml"), help="YAML config (paths)")
+    parser.add_argument(
+        "--config", default=str(ROOT / "config" / "train.yaml"), help="YAML config (paths)"
+    )
     parser.add_argument(
         "--configs",
         nargs="+",
@@ -856,7 +864,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.test_file == str(ROOT / "data" / "processed" / "test.jsonl"):
                 test_cfg = (yaml_config.get("eval") or {}).get("test_file")
                 if test_cfg:
-                    args.test_file = str(ROOT / test_cfg) if not Path(test_cfg).is_absolute() else test_cfg
+                    args.test_file = (
+                        str(ROOT / test_cfg) if not Path(test_cfg).is_absolute() else test_cfg
+                    )
             if args.gguf_model is None:
                 args.gguf_model = (yaml_config.get("eval") or {}).get("gguf_model")
     except Exception:
@@ -905,7 +915,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             handle.write("\n")
 
-        _write_jsonl(results_dir / f"{config.name}_predictions.jsonl", [m.to_dict() for m in metrics])
+        _write_jsonl(
+            results_dir / f"{config.name}_predictions.jsonl", [m.to_dict() for m in metrics]
+        )
         summaries.append(summary)
         print(f"[eval] {config.name}: {json.dumps(summary, ensure_ascii=False)}")
 

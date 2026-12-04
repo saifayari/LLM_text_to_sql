@@ -412,8 +412,8 @@ result = ask(
     question,
     schema,
     model=model,
-    metadata=metadata,                 # opt-in
-    clarification_selection=selection, # only after the user chooses
+    metadata=metadata,  # opt-in
+    clarification_selection=selection,  # only after the user chooses
     clarification_rule=rule_name,
 )
 ```
@@ -467,7 +467,7 @@ artifacts are not modified.
 (`load_model(..., n_ctx=2048, n_threads=..., n_gpu_layers=0)`) and exposes:
 
 ```python
-generate_sql(schema, question, mode)          # returns one SQL string or UNANSWERABLE
+generate_sql(schema, question, mode)  # returns one SQL string or UNANSWERABLE
 ```
 
 * `mode`: `zero_shot` / `few_shot` / `cot` / `finetuned`
